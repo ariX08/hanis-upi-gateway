@@ -54,6 +54,11 @@ services:
         generateValue: true
       - key: GATEWAY_CRON_SECRET
         generateValue: true
+      # Keep status-check work small on the 0.1 CPU staging instance.
+      - key: GATEWAY_PENDING_VERIFICATION_BATCH_SIZE
+        value: "1"
+      - key: GATEWAY_LATE_PAYMENT_BATCH_SIZE
+        value: "1"
       - key: GATEWAY_PROVIDER_TIMEZONE
         value: Asia/Kolkata
       - key: GATEWAY_ENABLE_PAYTM_BUSINESS
