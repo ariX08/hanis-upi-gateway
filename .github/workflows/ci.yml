@@ -152,3 +152,60 @@ jobs:
           DB_USERNAME: root
           DB_PASSWORD: password
         run: php artisan test --stop-on-failure
+
+  test-postgres:
+    name: Supabase PostgreSQL · PHP 8.4 — Migrations & Schema
+    runs-on: ubuntu-latest
+
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: password
+          POSTGRES_DB: upi_gateway_pg_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d upi_gateway_pg_test"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup PHP 8.4 with PostgreSQL PDO
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: "8.4"
+          extensions: mbstring, pdo, pdo_pgsql, curl, bcmath
+          coverage: none
+
+      - name: Install dependencies
+        run: composer install --no-interaction --prefer-dist --optimize-autoloader
+
+      - name: Prepare test environment
+        run: |
+          cp .env.example .env
+          sed -i 's/APP_ENV=production/APP_ENV=testing/' .env
+          php artisan key:generate
+
+      - name: Create isolated gateway schema
+        env:
+          PGPASSWORD: password
+        run: |
+          psql -h 127.0.0.1 -U postgres -d upi_gateway_pg_test -v ON_ERROR_STOP=1 -c "CREATE SCHEMA upi_gateway;"
+
+      - name: Run PostgreSQL migration compatibility test
+        env:
+          DB_CONNECTION: pgsql
+          DB_HOST: 127.0.0.1
+          DB_PORT: 5432
+          DB_DATABASE: upi_gateway_pg_test
+          DB_USERNAME: postgres
+          DB_PASSWORD: password
+          DB_SCHEMA: upi_gateway
+          DB_SSLMODE: prefer
+        run: php artisan test --filter=PostgresDatabaseCompatibilityTest --stop-on-failure
