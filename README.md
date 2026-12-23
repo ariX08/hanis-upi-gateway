@@ -69,6 +69,8 @@ Compare billed and verified amounts, open an invoice or review a merchant’s pa
 [![Billing overview with collection totals, a pending verification and the invoice register](screenshots/admin-billing.png)](screenshots/admin-billing.png)
 
 ## Quick installation
+For an existing Supabase project, see the [Supabase PostgreSQL installation guide](docs/INSTALLATION.md#supabase-postgresql-reuse-an-existing-supabase-project).
+
 
 1. Download and extract the [SaaS repository ZIP](https://github.com/mynkdev-21/UPI-Gateway-saas/archive/refs/heads/main.zip). It includes the production PHP dependencies in `vendor/` and the compiled frontend in `public/build/`.
 2. Use PHP 8.2 or newer with the required extensions and choose either MySQL 8 / MariaDB or an existing Supabase PostgreSQL project. Supabase installations use a private `upi_gateway` schema in the existing database.
