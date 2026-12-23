@@ -10,6 +10,9 @@ if (! is_string($setupToken)) {
     $setupToken = '';
 }
 
+$renderExternalUrl = getenv('RENDER_EXTERNAL_URL');
+$isRenderDeployment = is_string($renderExternalUrl) && trim($renderExternalUrl) !== '';
+
 $requestMethod = (string) ($_SERVER['REQUEST_METHOD'] ?? 'GET');
 $step = isset($_GET['step']) && is_string($_GET['step']) ? $_GET['step'] : null;
 $scriptName = (string) ($_SERVER['SCRIPT_NAME'] ?? '/install.php');
@@ -18,7 +21,8 @@ $redirectPath = App\Support\InstallerEntryPoint::redirectPath(
     $setupToken,
     $requestMethod,
     $step,
-    $scriptName
+    $scriptName,
+    $isRenderDeployment
 );
 
 if ($redirectPath !== null) {
