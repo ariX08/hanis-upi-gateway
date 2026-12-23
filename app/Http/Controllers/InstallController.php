@@ -126,6 +126,13 @@ class InstallController extends Controller
 
         $data['app_url'] = rtrim(trim($data['app_url']), '/');
 
+        $requiredPdoExtension = $data['db_connection'] === 'pgsql' ? 'pdo_pgsql' : 'pdo_mysql';
+        if (! extension_loaded($requiredPdoExtension)) {
+            return back()
+                ->withErrors(['db_connection' => "The selected database requires the PHP {$requiredPdoExtension} extension. Enable it on the hosting runtime and retry."])
+                ->withInput($safeInput);
+        }
+
         if (! DeploymentUrl::isAllowedProductionUrl($data['app_url'])) {
             return back()
                 ->withErrors(['app_url' => 'Production installations must use HTTPS (e.g. https://yourdomain.com). Insecure HTTP is only permitted for local testing on 127.0.0.1 or localhost.'])
