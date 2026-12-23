@@ -33,27 +33,24 @@ The CI workflow installs the committed `composer.lock`, runs `composer audit` an
 
 The Blueprint automatically maps `APP_URL` to Render's own `RENDER_EXTERNAL_URL`, so you do not need to guess the generated hostname. Render environment variables are authoritative. Enter exactly the same database values in the installer. The container may lose its local `.env` and installer marker when it is replaced; the database remains authoritative, and the app checks for the installed administrator before allowing setup again. The stable Render-generated `APP_KEY_SEED` keeps encrypted sessions readable across restarts.
 
-## Connect the HANI.S Cloudflare Worker
+## Connect the HANI.S Cloudflare Workers
 
-The HANI.S Worker already has a storefront warm-up endpoint. Its scheduled trigger now runs every minute:
+The HANI.S integration is maintained in the `ariX08/hani.s-website` repository. Its Cloudflare configuration includes two separate Workers:
 
-- **Cron:** `* * * * *` (UTC).
-- With the runner secret configured, the Cron calls `POST /api/__internal/cron` on this gateway. That protected endpoint runs due Laravel scheduler tasks and up to 10 queued jobs / 20 seconds per tick. To fit the 0.1 CPU staging instance, the Blueprint limits provider-status checks to one pending order and one late-payment order per minute.
-- The storefront's first page load calls the HANI.S Worker warm-up endpoint, which requests the gateway's lightweight `/up` health endpoint. The browser never receives the Render URL, cron secret, API key or webhook secret.
+- The storefront Worker (`hanis`) sends a best-effort background `GET /up` to Render when it serves a Cloudflare-hosted catalogue request. The Vercel catalogue fallback reaches the commerce API Worker, which also performs a background wake-up. These wake-up requests are throttled per Worker isolate and do not block the storefront response.
+- The commerce API Worker (`hanis-commerce-api-staging`) runs a Cloudflare Cron Trigger every minute (`* * * * *`). Its `scheduled()` handler calls the fixed-purpose `POST /api/__internal/cron` endpoint. That endpoint verifies the bearer token, runs Laravel's scheduler and processes a bounded queue batch.
 
-In Cloudflare Dashboard → **Workers & Pages → hanis-commerce-api-staging → Settings → Variables and Secrets**, add:
+Set these Cloudflare values:
 
-| Name | Type | Value |
-|---|---|---|
-| `UPI_GATEWAY_URL` | Variable | The Render HTTPS URL, without a trailing slash |
-| `UPI_GATEWAY_CRON_SECRET` | Secret | Copy the generated `GATEWAY_CRON_SECRET` from the Render service |
-| `UPI_GATEWAY_API_KEY` | Secret | Gateway merchant API key |
-| `UPI_GATEWAY_API_SECRET` | Secret | Gateway merchant API secret |
-| `UPI_GATEWAY_WEBHOOK_SECRET` | Secret | Dedicated webhook signing secret |
+| Worker | Name | Type | Value |
+|---|---|---|---|
+| `hanis` storefront | `UPI_GATEWAY_URL` | Variable | `https://hanis-upi-gateway-staging.onrender.com` |
+| `hanis-commerce-api-staging` | `UPI_GATEWAY_URL` | Variable | Same Render HTTPS origin |
+| `hanis-commerce-api-staging` | `UPI_GATEWAY_CRON_SECRET` | Secret | Exactly the Render `GATEWAY_CRON_SECRET` value |
 
-The same secret must be used for `GATEWAY_CRON_SECRET` on Render and `UPI_GATEWAY_CRON_SECRET` on the HANI.S Worker. Do not put any of these values in Vercel, `NEXT_PUBLIC_*` variables, frontend code or Git.
+The Render URL is a non-secret configuration value and is declared in the HANI.S Wrangler files. The cron secret is a Cloudflare secret and must not be committed to Git or exposed in browser code. Configure it only on the commerce API Worker because that is the Worker which invokes the protected cron endpoint.
 
-If the cron secret is not configured yet, the Worker falls back to calling `/up` so the service can still be woken, but **scheduled tasks and queued webhook jobs will not run**. Configure both copies of the secret to enable the runner.
+The HANI.S Worker code and Wrangler configuration changes are proposed separately in [HANI.S PR #19](https://github.com/ariX08/hani.s-website/pull/19). Merge and deploy that PR before expecting the scheduled requests or page-visit wake-ups to run. After deployment, set the cron secret in **Workers & Pages → hanis-commerce-api-staging → Settings → Variables and Secrets**.
 
 ## Free-tier limits and expected behaviour
 
