@@ -2,6 +2,8 @@
 
 This repository includes a Docker-based Render Blueprint for a **staging / sandbox deployment**. It uses Render Free for the Laravel web process and the existing Supabase PostgreSQL database for durable application state.
 
+The CI workflow installs the committed `composer.lock`, runs `composer audit` and Pint, and validates the SQLite, MySQL, PostgreSQL, and supported hosting configurations. Keep the lockfile committed and refresh it whenever Composer dependencies are intentionally updated.
+
 > **Not for production payments.** Render Free is a sleeping, resource-limited service with an ephemeral filesystem and no persistent worker process. A one-minute Cloudflare Cron helps keep it awake and invokes bounded scheduled work, but it does not provide payment-grade uptime, delivery guarantees or high availability. Real merchant onboarding, bank accounts, KYC and any live payment collection must be owned and managed by the legally responsible adult/business operator.
 
 ## What this repository adds
