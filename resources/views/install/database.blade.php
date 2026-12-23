@@ -83,6 +83,10 @@
                 mysqlHelp?.classList.toggle('hidden', isPostgres);
                 pgsqlHelp?.classList.toggle('hidden', !isPostgres);
                 host.placeholder = isPostgres ? 'aws-0-region.pooler.supabase.com' : '127.0.0.1';
+                if (isPostgres && ['127.0.0.1', 'localhost'].includes(host.value.trim().toLowerCase())) {
+                    // Do not silently submit the MySQL localhost default as a Supabase host.
+                    host.value = '';
+                }
                 port.placeholder = isPostgres ? '5432' : '3306';
                 if (port.value === '3306' || port.value === '5432' || !port.value) {
                     port.value = isPostgres ? '5432' : '3306';

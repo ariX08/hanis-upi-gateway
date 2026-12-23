@@ -151,9 +151,14 @@ class InstallController extends Controller
 
         try {
             $this->installer->testDatabaseConnection($data);
-        } catch (Throwable) {
+        } catch (Throwable $e) {
+            Log::warning('Installer database connection test failed', $this->databaseFailureDiagnostics(
+                $e,
+                (string) $data['db_connection']
+            ));
+
             return back()
-                ->withErrors(['db_host' => 'Could not connect to the database. Check your credentials and try again.'])
+                ->withErrors(['db_host' => 'Could not connect to the database. Check the Render logs for the safe diagnostic code.'])
                 ->withInput($safeInput);
         }
 
@@ -184,6 +189,52 @@ class InstallController extends Controller
         $request->session()->put('installer.setup_authorized', true);
 
         return redirect()->route('install.migrate');
+    }
+
+    private function databaseFailureDiagnostics(Throwable $exception, string $connection): array
+    {
+        $messages = '';
+        $pdoException = null;
+
+        for ($current = $exception; $current !== null; $current = $current->getPrevious()) {
+            $messages .= ' '.strtolower($current->getMessage());
+            if ($current instanceof \\PDOException && $pdoException === null) {
+                $pdoException = $current;
+            }
+        }
+
+        $failureKind = match (true) {
+            str_contains($messages, 'could not find driver') => 'pdo_driver_missing',
+            str_contains($messages, 'could not translate host name'),
+            str_contains($messages, 'getaddrinfo'),
+            str_contains($messages, 'name or service not known') => 'dns_resolution_failed',
+            str_contains($messages, 'password authentication failed'),
+            str_contains($messages, 'authentication failed') => 'authentication_failed',
+            str_contains($messages, 'connection timed out'),
+            str_contains($messages, 'timeout expired') => 'connection_timeout',
+            str_contains($messages, 'connection refused') => 'connection_refused',
+            str_contains($messages, 'no pg_hba.conf entry'),
+            str_contains($messages, 'ssl off'),
+            str_contains($messages, 'ssl error'),
+            str_contains($messages, 'certificate verify failed') => 'tls_or_access_policy_failed',
+            str_contains($messages, 'permission denied for schema'),
+            str_contains($messages, 'must be owner of schema'),
+            str_contains($messages, 'permission denied') => 'schema_permission_denied',
+            str_contains($messages, 'does not exist') => 'database_or_schema_missing',
+            default => 'database_connection_failed',
+        };
+
+        $rawState = (string) ($pdoException?->errorInfo[0] ?? $exception->getCode());
+        $sqlState = preg_match('/^[0-9A-Z]{5}$/', $rawState) === 1 ? $rawState : null;
+        $driverCode = $pdoException?->errorInfo[1] ?? null;
+
+        return [
+            'connection' => $connection,
+            'failure_kind' => $failureKind,
+            'exception_type' => $exception::class,
+            'sqlstate' => $sqlState,
+            'driver_code' => is_numeric($driverCode) ? (int) $driverCode : null,
+        ];
     }
 
     public function migrate(Request $request)
