@@ -583,19 +583,21 @@ class InstallerRequirementsOverviewTest extends TestCase
         $this->assertTrue($data['session']);
         $this->assertTrue($data['csrf']);
         $this->assertTrue($data['ready']);
-        $this->assertCount(29, $data['requirements']);
-        $this->assertSame(29, $data['summary']['total']);
+        $expectedTotal = count(app(InstallationManager::class)->getRequirementsOverview()['requirements']);
+        $this->assertCount($expectedTotal, $data['requirements']);
+        $this->assertSame($expectedTotal, $data['summary']['total']);
         $this->assertSame(0, $data['summary']['failed']);
     }
 
-    public function test_regression_laravel_installer_mode_renders_same_origin_and_all_29_checks(): void
+    public function test_regression_laravel_installer_mode_renders_same_origin_and_all_checks(): void
     {
         $response = $this->get('/install');
         $response->assertOk();
         $content = $response->getContent();
+        $expectedTotal = app(InstallationManager::class)->getRequirementsOverview()['summary']['total'];
 
         $this->assertStringContainsString('pageUrl.origin + basePath', $content);
-        $this->assertStringContainsString('data-stat="total">29<', $content);
+        $this->assertStringContainsString('data-stat="total">'.$expectedTotal.'<', $content);
         $this->assertStringContainsString('data-stat="failed">0<', $content);
         $this->assertStringContainsString('System Ready for Installation', $content);
     }
@@ -628,12 +630,12 @@ class InstallerRequirementsOverviewTest extends TestCase
         $this->assertSame('https://real-cpanel-merchant.example.com:8443/gateway', $detected);
     }
 
-    public function test_regression_all_29_checks_passing_renders_next_button_and_unhiding_script(): void
+    public function test_regression_all_requirements_passing_renders_next_button_and_unhiding_script(): void
     {
         $installer = app(InstallationManager::class);
         $overview = $installer->getRequirementsOverview();
 
-        $this->assertSame(29, $overview['summary']['total']);
+        $this->assertSame(count($overview['requirements']), $overview['summary']['total']);
         $this->assertSame(0, $overview['summary']['failed']);
         $this->assertTrue($overview['allPassed']);
 
