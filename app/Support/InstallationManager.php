@@ -109,9 +109,25 @@ class InstallationManager
         return false;
     }
 
-    public function isAllowedDatabaseHost(string $host): bool
+    public function isAllowedDatabaseHost(string $host, string $connection = 'mysql'): bool
     {
-        if ($this->isLocalDatabaseHost($host)) {
+        $normalized = strtolower(trim($host));
+
+        if ($connection === 'pgsql') {
+            // Only Supabase's official direct and session-pooler hostnames
+            // are accepted by the public installer. This is not a generic
+            // remote-database or outbound-request proxy.
+            $directHost = (bool) preg_match('/^db\.[a-z0-9]{20}\.supabase\.co$/', $normalized);
+            $poolerHost = (bool) preg_match('/^aws-[0-9]+-[a-z0-9-]+\.pooler\.supabase\.com$/', $normalized);
+
+            return $directHost || $poolerHost;
+        }
+
+        if ($connection !== 'mysql') {
+            return false;
+        }
+
+        if ($this->isLocalDatabaseHost($normalized)) {
             return true;
         }
 
@@ -126,8 +142,7 @@ class InstallationManager
             return false;
         }
 
-        $normalized = trim($host);
-        if ($normalized === '' || preg_match('/[\s\r\n\'"<>;&|`$]/', $normalized)) {
+        if ($normalized === '' || preg_match('/[\s\r\n\'"<>;&|$]/', $normalized)) {
             return false;
         }
 
