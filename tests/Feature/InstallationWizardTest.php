@@ -107,6 +107,48 @@ class InstallationWizardTest extends TestCase
         $this->get('/install.php?step=database')->assertDontSee($token);
     }
 
+    public function test_render_environment_setup_token_does_not_require_a_private_token_file(): void
+    {
+        $token = str_repeat('a', 64);
+        $tokenPath = storage_path('framework/testing/render-installer-token');
+        config([
+            'installer.setup_token' => $token,
+            'installer.setup_token_path' => $tokenPath,
+        ]);
+        @unlink($tokenPath);
+
+        $installer = app(InstallationManager::class);
+        $installer->ensureSetupState();
+
+        $this->assertFileDoesNotExist($tokenPath);
+        $this->assertSame($token, $installer->ensureSetupToken());
+        $this->assertTrue($installer->validSetupToken($token));
+    }
+
+    public function test_render_environment_setup_token_is_hashed_and_consumed_only_once(): void
+    {
+        $token = str_repeat('b', 64);
+        config(['installer.setup_token' => $token]);
+        $installer = app(InstallationManager::class);
+
+        $this->assertTrue($installer->validSetupToken($token));
+        $this->assertTrue($installer->consumeSetupToken($token));
+        $this->assertDatabaseHas('installer_setup_authorizations', [
+            'token_hash' => hash('sha256', $token),
+        ]);
+        $this->assertFalse($installer->validSetupToken($token));
+        $this->assertFalse($installer->consumeSetupToken($token));
+
+        // Rotating the Render secret permits a fresh attempt without removing
+        // the audit trail or making the previously consumed token reusable.
+        $replacement = str_repeat('c', 64);
+        config(['installer.setup_token' => $replacement]);
+
+        $this->assertTrue($installer->validSetupToken($replacement));
+        $this->assertTrue($installer->consumeSetupToken($replacement));
+        $this->assertDatabaseCount('installer_setup_authorizations', 2);
+    }
+
     public function test_successful_installation_creates_admin_and_disables_installer(): void
     {
         $this->beginInstallation();
