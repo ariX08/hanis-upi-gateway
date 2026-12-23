@@ -37,7 +37,7 @@ The Render environment variables are authoritative. Enter exactly the same datab
 The HANI.S Worker already has a storefront warm-up endpoint. Its scheduled trigger now runs every minute:
 
 - **Cron:** `* * * * *` (UTC).
-- With the runner secret configured, the Cron calls `POST /api/__internal/cron` on this gateway. That protected endpoint runs due Laravel scheduler tasks and up to 10 queued jobs / 20 seconds per tick.
+- With the runner secret configured, the Cron calls `POST /api/__internal/cron` on this gateway. That protected endpoint runs due Laravel scheduler tasks and up to 10 queued jobs / 20 seconds per tick. To fit the 0.1 CPU staging instance, the Blueprint limits provider-status checks to one pending order and one late-payment order per minute.
 - The storefront's first page load calls the HANI.S Worker warm-up endpoint, which requests the gateway's lightweight `/up` health endpoint. The browser never receives the Render URL, cron secret, API key or webhook secret.
 
 In Cloudflare Dashboard → **Workers & Pages → hanis-commerce-api-staging → Settings → Variables and Secrets**, add:
@@ -58,7 +58,7 @@ If the cron secret is not configured yet, the Worker falls back to calling `/up`
 
 - Render Free services can sleep after 15 minutes without inbound traffic and may need roughly a minute to wake. The every-minute Cron is intentional; a 25-minute interval is not enough to keep this service awake.
 - A one-minute trigger is 1,440 scheduled calls per day and about 43,200 calls in a 30-day month. It uses very little Cloudflare request quota, but it keeps a single Render service active for almost the full month.
-- Render Free has a monthly free-instance-hours allowance. A continuously running single instance uses about 720 hours in a 30-day month or 744 hours in a 31-day month, leaving little headroom. Monitor the workspace allowance and any other services consuming it.
+- Render Free includes 750 instance hours per workspace each month, shared across its free services. A continuously running single instance uses about 720 hours in a 30-day month or 744 hours in a 31-day month, leaving little headroom. Monitor the workspace allowance and any other services consuming it. The free instance has 0.1 CPU and 512 MB RAM, so this runner deliberately keeps provider checks and queue work small.
 - During a cold start, the first scheduled request can take longer or fail. The next minute's tick retries naturally. The storefront does not wait for its fire-and-forget warm-up request.
 - The queue pass is intentionally bounded. A growing queue, long-running jobs, cold starts, instance restarts or database outages can delay scheduled work.
 - Render's local filesystem is ephemeral. Do not rely on files uploaded to the gateway's local public disk for durable customer records or payment evidence. The Supabase database is the durable source of truth.
