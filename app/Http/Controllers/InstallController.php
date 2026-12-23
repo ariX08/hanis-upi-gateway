@@ -143,6 +143,7 @@ class InstallController extends Controller
             $message = $data['db_connection'] === 'pgsql'
                 ? 'Use the Supabase direct database hostname or session-pooler hostname shown in the Connect dialog.'
                 : 'Database host must be local (127.0.0.1 or localhost) for security during web installation.';
+
             return back()
                 ->withErrors(['db_host' => $message])
                 ->withInput($safeInput);
