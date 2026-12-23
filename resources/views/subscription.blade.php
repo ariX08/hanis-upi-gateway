@@ -50,6 +50,9 @@
             @unless ($subscription?->status === 'trialing' && $subscription->trial_ends_at && $end && $subscription->trial_ends_at->equalTo($end))
                 <div><dt>Access ends</dt><dd>{{ $end ? $end->copy()->utc()->format('d M Y, H:i').' UTC' : 'No expiry' }}</dd></div>
             @endunless
+            @if ($merchant->subscription_ends_at && $subscription?->ends_at && ! $merchant->subscription_ends_at->equalTo($subscription->ends_at))
+                <div><dt>Legacy access end date</dt><dd>{{ $merchant->subscription_ends_at->copy()->utc()->format('d M Y, H:i') }} UTC</dd></div>
+            @endif
             @if ($subscription?->grace_ends_at && $status === 'grace')
                 <div><dt>Grace period ends</dt><dd>{{ $subscription->grace_ends_at->format('d M Y, H:i') }} UTC</dd></div>
             @endif
