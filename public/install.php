@@ -8,7 +8,7 @@ require_once __DIR__.'/../app/Support/InstallerEntryPoint.php';
 // /install.php route. Render must enter the Laravel installer so PostgreSQL
 // and the environment-backed one-time setup token are available.
 $setupToken = getenv('INSTALLER_SETUP_TOKEN');
-if (!is_string($setupToken)) {
+if (! is_string($setupToken)) {
     $setupToken = '';
 }
 
