@@ -217,6 +217,11 @@ jobs:
         run: |
           psql -h 127.0.0.1 -U postgres -d upi_gateway_pg_test -v ON_ERROR_STOP=1 -c "CREATE SCHEMA upi_gateway;"
 
+      - name: Configure PHPUnit for PostgreSQL
+        run: |
+          sed -i 's/name="DB_CONNECTION" value="sqlite"/name="DB_CONNECTION" value="pgsql"/' phpunit.xml
+          sed -i 's/name="DB_DATABASE" value=":memory:"/name="DB_DATABASE" value="upi_gateway_pg_test"/' phpunit.xml
+
       - name: Run PostgreSQL migration compatibility test
         env:
           DB_CONNECTION: pgsql
