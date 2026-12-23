@@ -82,6 +82,15 @@ class InstallationWizardTest extends TestCase
         $this->get(route('install.admin'))->assertStatus(403);
     }
 
+    public function test_render_install_php_redirects_to_the_laravel_database_form(): void
+    {
+        $this->beginInstallation();
+        config(['installer.setup_token' => str_repeat('d', 64)]);
+
+        $this->get('/install.php?step=database')
+            ->assertRedirect(route('install.database'));
+    }
+
     public function test_uninstalled_api_returns_a_generic_service_unavailable_response(): void
     {
         $this->beginInstallation();
