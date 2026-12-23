@@ -1,0 +1,74 @@
+services:
+  - type: web
+    name: hanis-upi-gateway-staging
+    runtime: docker
+    plan: free
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    healthCheckPath: /up
+    autoDeploy: true
+    envVars:
+      - key: APP_ENV
+        value: production
+      - key: APP_DEBUG
+        value: "false"
+      - key: APP_URL
+        fromService:
+          name: hanis-upi-gateway-staging
+          type: web
+          envVarKey: RENDER_EXTERNAL_URL
+      - key: APP_KEY_SEED
+        generateValue: true
+      - key: LOG_CHANNEL
+        value: stderr
+      - key: LOG_LEVEL
+        value: error
+      - key: DB_CONNECTION
+        value: pgsql
+      - key: DB_HOST
+        sync: false
+      - key: DB_PORT
+        value: "5432"
+      - key: DB_DATABASE
+        value: postgres
+      - key: DB_USERNAME
+        sync: false
+      - key: DB_PASSWORD
+        sync: false
+      - key: DB_SCHEMA
+        value: upi_gateway
+      - key: DB_SSLMODE
+        value: require
+      - key: SESSION_DRIVER
+        value: database
+      - key: SESSION_ENCRYPT
+        value: "true"
+      - key: SESSION_SECURE_COOKIE
+        value: "true"
+      - key: CACHE_STORE
+        value: database
+      - key: CACHE_LIMITER
+        value: database
+      - key: QUEUE_CONNECTION
+        value: database
+      - key: GATEWAY_VERIFICATION_NODE_ID
+        value: hanis-gateway-render-staging-01
+      - key: GATEWAY_VERIFICATION_NODE_INSTALLATION_ID
+        generateValue: true
+      - key: GATEWAY_CRON_SECRET
+        generateValue: true
+      # Keep status-check work small on the 0.1 CPU staging instance.
+      - key: GATEWAY_PENDING_VERIFICATION_BATCH_SIZE
+        value: "1"
+      - key: GATEWAY_LATE_PAYMENT_BATCH_SIZE
+        value: "1"
+      - key: GATEWAY_PROVIDER_TIMEZONE
+        value: Asia/Kolkata
+      - key: GATEWAY_ENABLE_PAYTM_BUSINESS
+        value: "false"
+      - key: ALLOW_REGISTRATION
+        value: "false"
+      - key: MAIL_MAILER
+        value: log
+      - key: INSTALLER_ALLOW_REMOTE_DB
+        value: "false"

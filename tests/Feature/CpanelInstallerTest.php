@@ -62,9 +62,11 @@ class CpanelInstallerTest extends TestCase
     {
         $installer = app(InstallationManager::class);
 
-        // Simulate missing PDO MySQL
+        // Simulate having neither supported production database driver.
+        // PDO MySQL and PDO PostgreSQL are individually optional when the
+        // other driver is available; the combined prerequisite is required.
         $this->assertFalse($installer->allRequirementsPassed([
-            'PDO MySQL (required)' => false,
+            'Database Connectivity Prerequisites' => false,
         ]));
 
         // Simulate missing OpenSSL
