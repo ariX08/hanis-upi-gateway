@@ -36,7 +36,7 @@ class AppServiceProvider extends ServiceProvider
                 'gateway.allow_insecure_redirects' => false,
             ]);
             if (! in_array(config('database.default'), ['mysql', 'pgsql'], true)) {
-                throw new \\RuntimeException('Production requires a supported MySQL or PostgreSQL database connection.');
+                throw new \RuntimeException('Production requires a supported MySQL or PostgreSQL database connection.');
             }
             $appUrl = (string) config('app.url');
             URL::useOrigin($appUrl);
