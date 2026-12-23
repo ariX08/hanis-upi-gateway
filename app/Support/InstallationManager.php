@@ -1332,8 +1332,14 @@ class InstallationManager
         if ($dbHost === '' || preg_match('/[\r\n]/', $dbHost)) {
             return 'Invalid database host.';
         }
-        if (! $this->isAllowedDatabaseHost($dbHost)) {
-            return 'Database host must be local (127.0.0.1 or localhost) for security during web installation.';
+        $dbConnection = (string) ($data['db_connection'] ?? 'mysql');
+        if (! in_array($dbConnection, ['mysql', 'pgsql'], true)) {
+            return 'Choose MySQL or Supabase PostgreSQL as the database driver.';
+        }
+        if (! $this->isAllowedDatabaseHost($dbHost, $dbConnection)) {
+            return $dbConnection === 'pgsql'
+                ? 'Use the Supabase direct database hostname or Supabase session-pooler hostname shown in the Connect dialog.'
+                : 'Database host must be local (127.0.0.1 or localhost) for security during web installation.';
         }
         if ($dbPort < 1 || $dbPort > 65535) {
             return 'Database port must be between 1 and 65535.';
