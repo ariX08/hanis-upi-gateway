@@ -1645,6 +1645,8 @@ class InstallationManager
             'DB_DATABASE' => $this->envValue($data['db_database']),
             'DB_USERNAME' => $this->envValue($data['db_username'] ?? ''),
             'DB_PASSWORD' => $this->envValue($data['db_password'] ?? ''),
+            'DB_SCHEMA' => ($data['db_connection'] ?? 'mysql') === 'pgsql' ? 'upi_gateway' : 'public',
+            'DB_SSLMODE' => ($data['db_connection'] ?? 'mysql') === 'pgsql' ? 'require' : 'prefer',
         ];
 
         if (($data['mail_mailer'] ?? 'log') === 'smtp') {
