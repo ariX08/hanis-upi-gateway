@@ -154,7 +154,7 @@ jobs:
         run: php artisan test --stop-on-failure
 
   test-postgres:
-    name: Supabase PostgreSQL · PHP 8.4 — Migrations & Schema
+    name: PostgreSQL 16 · PHP 8.4 — Migrations & Schema
     runs-on: ubuntu-latest
 
     services:
