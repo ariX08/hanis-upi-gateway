@@ -16,7 +16,6 @@ use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\URL;
 use Illuminate\Support\ServiceProvider;
-use RuntimeException;
 
 class AppServiceProvider extends ServiceProvider
 {
@@ -36,8 +35,8 @@ class AppServiceProvider extends ServiceProvider
                 'gateway.webhook_allow_insecure' => false,
                 'gateway.allow_insecure_redirects' => false,
             ]);
-            if (config('database.default') !== 'mysql') {
-                throw new RuntimeException('Production requires a MySQL database connection.');
+            if (! in_array(config('database.default'), ['mysql', 'pgsql'], true)) {
+                throw new \\RuntimeException('Production requires a supported MySQL or PostgreSQL database connection.');
             }
             $appUrl = (string) config('app.url');
             URL::useOrigin($appUrl);
