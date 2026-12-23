@@ -15,7 +15,7 @@ WORKDIR /var/www/html
 RUN apt-get update \
     && apt-get install -y --no-install-recommends \
         libcurl4-openssl-dev libfreetype6-dev libicu-dev libjpeg62-turbo-dev \
-        libonig-dev libpng-dev libpq-dev libzip-dev \
+        libonig-dev libpng-dev libpq-dev libxml2-dev libzip-dev \
     && docker-php-ext-configure gd --with-freetype --with-jpeg \
     && docker-php-ext-install -j"$(nproc)" \
         bcmath curl gd intl mbstring opcache pdo_mysql pdo_pgsql xml zip \
