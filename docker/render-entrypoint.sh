@@ -28,7 +28,7 @@ fi
 
 sed -ri "s/^Listen 80$/Listen ${PORT}/" /etc/apache2/ports.conf
 sed -ri "s/<VirtualHost \*:80>/<VirtualHost *:${PORT}>/" /etc/apache2/sites-available/000-default.conf
-sed -ri 's/^StartServers .*/StartServers 2/; s/^MinSpareServers .*/MinSpareServers 2/; s/^MaxSpareServers .*/MaxSpareServers 4/; s/^MaxRequestWorkers .*/MaxRequestWorkers 10/; s/^MaxConnectionsPerChild .*/MaxConnectionsPerChild 500/' /etc/apache2/mods-available/mpm_prefork.conf
+sed -ri 's/^StartServers .*/StartServers 2/; s/^MinSpareServers .*/MinSpareServers 1/; s/^MaxSpareServers .*/MaxSpareServers 2/; s/^MaxRequestWorkers .*/MaxRequestWorkers 3/; s/^MaxConnectionsPerChild .*/MaxConnectionsPerChild 500/' /etc/apache2/mods-available/mpm_prefork.conf
 
 mkdir -p bootstrap/cache storage/app/private storage/app/public \
     storage/framework/cache/data storage/framework/sessions storage/framework/views storage/logs
