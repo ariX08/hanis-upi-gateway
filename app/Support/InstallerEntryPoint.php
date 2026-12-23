@@ -5,19 +5,21 @@ namespace App\Support;
 final class InstallerEntryPoint
 {
     /**
-     * Return the Laravel installer URL when the Render setup token is valid.
+     * Return the Laravel installer URL for Render, or for an explicitly
+     * configured environment-backed setup token on other hosting platforms.
      *
-     * The public/install.php file is executed directly by Apache because it
-     * exists inside the document root. That bypasses Laravel's route table, so
-     * this redirect must happen before the standalone cPanel installer loads.
+     * Apache executes public/install.php directly because it is a physical
+     * file in the document root. This bypasses Laravel's route table, so the
+     * redirect must happen before the standalone cPanel installer loads.
      */
     public static function redirectPath(
         string $setupToken,
         string $requestMethod,
         ?string $step,
-        string $scriptName
+        string $scriptName,
+        bool $isRenderDeployment = false
     ): ?string {
-        if (preg_match('/\A[a-f0-9]{64}\z/', $setupToken) !== 1) {
+        if (! $isRenderDeployment && preg_match('/\A[a-f0-9]{64}\z/', $setupToken) !== 1) {
             return null;
         }
 
