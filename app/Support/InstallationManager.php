@@ -4,8 +4,8 @@ namespace App\Support;
 
 use App\Models\User;
 use Dotenv\Dotenv;
-use Illuminate\Encryption\Encrypter;
 use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Encryption\Encrypter;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Schema;
