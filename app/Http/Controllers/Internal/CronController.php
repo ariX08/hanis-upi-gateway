@@ -48,7 +48,7 @@ class CronController extends Controller
                     'schedule:run',
                     '--no-interaction',
                 ]);
-                $scheduler->setTimeout(50);
+                $scheduler->setTimeout(65);
                 $scheduler->run();
 
                 if (! $scheduler->isSuccessful()) {
@@ -79,7 +79,7 @@ class CronController extends Controller
                     '--sleep=1',
                     '--no-interaction',
                 ]);
-                $queue->setTimeout(30);
+                $queue->setTimeout(25);
                 $queue->run();
 
                 $durationMs = (int) round((hrtime(true) - $startedAt) / 1_000_000);
