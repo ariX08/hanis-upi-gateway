@@ -1,0 +1,58 @@
+name: Temporary Composer Security Refresh
+
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, synchronize, reopened]
+
+permissions:
+  contents: write
+  actions: write
+
+jobs:
+  refresh-lock:
+    if: >-
+      github.event.pull_request.head.ref == 'fix/render-config-cache-permissions' &&
+      github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout PR branch
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.ref }}
+          fetch-depth: 0
+          persist-credentials: true
+
+      - name: Set up PHP 8.2 and Composer
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.2'
+          extensions: mbstring, pdo, pdo_sqlite, sqlite3, curl, intl
+          coverage: none
+          tools: composer:v2
+
+      - name: Refresh the complete locked dependency graph
+        env:
+          COMPOSER_MEMORY_LIMIT: -1
+        run: composer update --with-all-dependencies --no-interaction --prefer-dist --no-progress
+
+      - name: Require a clean Composer security audit
+        run: composer audit --locked
+
+      - name: Commit the patched lockfile and remove this temporary workflow
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_BRANCH: ${{ github.event.pull_request.head.ref }}
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git fetch origin "${PR_BRANCH}"
+          git rebase "origin/${PR_BRANCH}"
+          test -f .github/workflows/temporary-composer-security-refresh.yml
+          git rm .github/workflows/temporary-composer-security-refresh.yml
+          git add composer.lock
+          git commit -m "chore(deps): update vulnerable Composer dependencies"
+          git push origin "HEAD:${PR_BRANCH}"
+          gh workflow run ci.yml --ref "${PR_BRANCH}"
