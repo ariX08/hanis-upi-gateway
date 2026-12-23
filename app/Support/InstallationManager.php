@@ -1564,17 +1564,19 @@ class InstallationManager
             'options' => ['min_range' => 1, 'max_range' => 65535],
         ]);
 
-        if (($environment['DB_CONNECTION'] ?? '') !== 'mysql'
+        $connection = (string) ($environment['DB_CONNECTION'] ?? '');
+        if (! in_array($connection, ['mysql', 'pgsql'], true)
             || $host === ''
             || $database === ''
             || $username === ''
-            || $port === false) {
+            || $port === false
+            || ($connection === 'pgsql' && ($environment['DB_SCHEMA'] ?? '') !== 'upi_gateway')) {
             return false;
         }
 
         try {
             $this->testDatabaseConnection([
-                'db_connection' => 'mysql',
+                'db_connection' => $connection,
                 'db_host' => $host,
                 'db_port' => $port,
                 'db_database' => $database,
