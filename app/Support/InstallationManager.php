@@ -1010,9 +1010,9 @@ class InstallationManager
                 'remediation' => 'In cPanel, open "Select PHP Version" -> "Extensions" tab and enable "pdo".',
             ],
             [
-                'name' => 'PDO MySQL (required for MySQL installs)',
+                'name' => 'PDO MySQL (required)',
                 'category' => 'database',
-                'required' => false,
+                'required' => ! extension_loaded('pdo_pgsql'),
                 'pass' => extension_loaded('pdo_mysql'),
                 'status' => extension_loaded('pdo_mysql') ? 'PASS' : 'OPTIONAL',
                 'current_value' => extension_loaded('pdo_mysql') ? 'Enabled' : 'Not loaded',
@@ -1020,9 +1020,9 @@ class InstallationManager
                 'remediation' => 'Enable pdo_mysql when selecting MySQL / MariaDB.',
             ],
             [
-                'name' => 'PDO PostgreSQL (required for Supabase installs)',
+                'name' => 'PDO PostgreSQL (required)',
                 'category' => 'database',
-                'required' => false,
+                'required' => ! extension_loaded('pdo_mysql'),
                 'pass' => extension_loaded('pdo_pgsql'),
                 'status' => extension_loaded('pdo_pgsql') ? 'PASS' : 'OPTIONAL',
                 'current_value' => extension_loaded('pdo_pgsql') ? 'Enabled' : 'Not loaded',
@@ -1440,7 +1440,7 @@ class InstallationManager
     {
         $connection = (string) ($data['db_connection'] ?? 'mysql');
         if (! in_array($connection, ['mysql', 'pgsql'], true)) {
-            throw new RuntimeException('Only MySQL and Supabase PostgreSQL are supported as application databases.');
+            throw new RuntimeException('Only MySQL is supported for the mysql driver; Supabase PostgreSQL uses pgsql.');
         }
 
         if (! $this->isAllowedDatabaseHost((string) ($data['db_host'] ?? ''), $connection)) {
