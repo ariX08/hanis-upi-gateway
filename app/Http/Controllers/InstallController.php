@@ -110,7 +110,7 @@ class InstallController extends Controller
             'db_port' => ['required', 'integer', 'between:1,65535'],
             'db_database' => ['required', 'string', 'max:64', 'regex:/^[A-Za-z0-9_$-]+$/'],
             'db_username' => ['required', 'string', 'max:128', 'not_regex:/[\r\n]/'],
-            'db_password' => ['nullable', 'string', 'max:512', 'not_regex:/[\r\n]/'],
+            'db_password' => ['required_if:db_connection,pgsql', 'nullable', 'string', 'max:512', 'not_regex:/[\r\n]/'],
             'app_url' => ['required', 'url:http,https', 'max:500'],
             'app_name' => ['required', 'string', 'max:100', 'not_regex:/[\r\n]/'],
             'session_driver' => ['sometimes', 'in:database,file'],
