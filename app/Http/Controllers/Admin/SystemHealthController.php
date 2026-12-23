@@ -36,8 +36,16 @@ class SystemHealthController extends Controller
             $checks['Migrations'] = 'FAIL';
         }
 
-        foreach (['ctype', 'curl', 'dom', 'fileinfo', 'filter', 'hash', 'mbstring', 'openssl', 'pdo', 'pdo_mysql', 'session', 'tokenizer', 'xml'] as $extension) {
+        foreach (['ctype', 'curl', 'dom', 'fileinfo', 'filter', 'hash', 'mbstring', 'openssl', 'pdo', 'session', 'tokenizer', 'xml'] as $extension) {
             $checks['PHP '.$extension] = extension_loaded($extension) ? 'PASS' : 'FAIL';
+        }
+        $databaseDriverExtension = match (DB::getDefaultConnection()) {
+            'pgsql' => 'pdo_pgsql',
+            'mysql' => 'pdo_mysql',
+            default => null,
+        };
+        if ($databaseDriverExtension !== null) {
+            $checks['PHP '.$databaseDriverExtension] = extension_loaded($databaseDriverExtension) ? 'PASS' : 'FAIL';
         }
 
         return view('admin.system-health', ['checks' => $checks]);
