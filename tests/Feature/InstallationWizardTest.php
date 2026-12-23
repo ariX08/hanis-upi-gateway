@@ -253,7 +253,14 @@ class InstallationWizardTest extends TestCase
             ->assertSessionHasErrors('db_host')
             ->assertDontSee($secret)
             ->assertSessionMissing('_old_input.db_password');
-        Log::shouldNotHaveReceived('error');
+        Log::shouldHaveReceived('warning')->once()->withArgs(function (string $message, array $context) use ($secret): bool {
+            $diagnostics = json_encode($context);
+
+            return $message === 'Installer database connection test failed'
+                && ($context['failure_kind'] ?? null) === 'database_connection_failed'
+                && ($context['exception_type'] ?? null) === RuntimeException::class
+                && ! str_contains((string) $diagnostics, $secret);
+        });
     }
 
     public function test_database_authorization_rotates_laravel_session_and_authorizes_installer(): void
