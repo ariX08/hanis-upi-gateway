@@ -26,9 +26,9 @@ COPY --from=composer:2 /usr/bin/composer /usr/local/bin/composer
 COPY . .
 COPY --from=assets /app/public/build ./public/build
 COPY docker/apache-vhost.conf /etc/apache2/sites-available/000-default.conf
-COPY docker/php-render.ini /usr/local/etc/php/conf.d/zz-render.ini
 COPY docker/render-entrypoint.sh /usr/local/bin/render-entrypoint
 
+# Keep the runtime memory limit out of the dependency-install/build phase.
 RUN composer install --no-dev --no-interaction --no-progress --prefer-dist --optimize-autoloader --no-scripts \
     && APP_ENV=production APP_KEY=base64:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA= php artisan package:discover --ansi \
     && mkdir -p bootstrap/cache storage/app/private storage/app/public \
@@ -36,6 +36,8 @@ RUN composer install --no-dev --no-interaction --no-progress --prefer-dist --opt
     && chown -R www-data:www-data bootstrap/cache storage \
     && chmod -R ug+rwX bootstrap/cache storage \
     && chmod +x /usr/local/bin/render-entrypoint
+
+COPY docker/php-render.ini /usr/local/etc/php/conf.d/zz-render.ini
 
 EXPOSE 10000
 ENTRYPOINT ["/usr/local/bin/render-entrypoint"]
