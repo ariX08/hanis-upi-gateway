@@ -5,9 +5,9 @@ namespace App\Http\Controllers\Internal;
 use App\Http\Controllers\Controller;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
+use Symfony\Component\Process\Process;
 use Throwable;
 
 class CronController extends Controller
@@ -15,8 +15,9 @@ class CronController extends Controller
     /**
      * Run Laravel's due scheduler tasks and a bounded database queue pass.
      *
-     * This replaces the long-running scheduler/queue processes that Render
-     * Free does not provide. The route has no user-controlled command input.
+     * Commands run as separate CLI processes so queue timeouts and signal
+     * handling work correctly instead of executing a worker inside Apache.
+     * The route has no user-controlled command input.
      */
     public function __invoke(Request $request): JsonResponse
     {
@@ -41,37 +42,57 @@ class CronController extends Controller
             $startedAt = hrtime(true);
 
             try {
-                $schedulerExitCode = Artisan::call('schedule:run', [
-                    '--no-interaction' => true,
+                $scheduler = new Process([
+                    PHP_BINARY,
+                    base_path('artisan'),
+                    'schedule:run',
+                    '--no-interaction',
                 ]);
+                $scheduler->setTimeout(50);
+                $scheduler->run();
+
+                if (! $scheduler->isSuccessful()) {
+                    Log::error('Render cron scheduler process failed', [
+                        'exit_code' => $scheduler->getExitCode(),
+                    ]);
+
+                    return response()->json([
+                        'ok' => false,
+                        'status' => 'scheduler_failed',
+                    ], 503)->header('Cache-Control', 'no-store');
+                }
 
                 // Keep each HTTP invocation bounded for Render Free's small
                 // instance. More queued jobs are picked up by the next minute.
-                $queueExitCode = Artisan::call('queue:work', [
-                    'connection' => 'database',
-                    '--queue' => 'default',
-                    '--stop-when-empty' => true,
-                    '--max-time' => 20,
-                    '--max-jobs' => 10,
-                    '--tries' => 6,
-                    '--timeout' => 15,
-                    '--memory' => 128,
-                    '--sleep' => 1,
-                    '--no-interaction' => true,
+                $queue = new Process([
+                    PHP_BINARY,
+                    base_path('artisan'),
+                    'queue:work',
+                    'database',
+                    '--queue=default',
+                    '--stop-when-empty',
+                    '--max-time=20',
+                    '--max-jobs=10',
+                    '--tries=6',
+                    '--timeout=12',
+                    '--memory=80',
+                    '--sleep=1',
+                    '--no-interaction',
                 ]);
+                $queue->setTimeout(30);
+                $queue->run();
 
                 $durationMs = (int) round((hrtime(true) - $startedAt) / 1_000_000);
 
-                if ($schedulerExitCode !== 0 || $queueExitCode !== 0) {
-                    Log::error('Render cron runner completed with a command failure', [
-                        'scheduler_exit_code' => $schedulerExitCode,
-                        'queue_exit_code' => $queueExitCode,
+                if (! $queue->isSuccessful()) {
+                    Log::error('Render cron queue process failed', [
+                        'exit_code' => $queue->getExitCode(),
                         'duration_ms' => $durationMs,
                     ]);
 
                     return response()->json([
                         'ok' => false,
-                        'status' => 'command_failed',
+                        'status' => 'queue_failed',
                     ], 503)->header('Cache-Control', 'no-store');
                 }
 
