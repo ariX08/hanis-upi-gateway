@@ -72,7 +72,8 @@ class InstallationWizardTest extends TestCase
         // Database configuration page is accessible without password
         $this->get(route('install.database'))
             ->assertOk()
-            ->assertSee('MySQL is required')
+            ->assertSee('MySQL / MariaDB')
+            ->assertSee('Supabase PostgreSQL')
             ->assertDontSee('SQLite')
             ->assertDontSee('Setup Password');
 

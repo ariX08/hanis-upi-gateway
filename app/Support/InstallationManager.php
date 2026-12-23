@@ -109,9 +109,25 @@ class InstallationManager
         return false;
     }
 
-    public function isAllowedDatabaseHost(string $host): bool
+    public function isAllowedDatabaseHost(string $host, string $connection = 'mysql'): bool
     {
-        if ($this->isLocalDatabaseHost($host)) {
+        $normalized = strtolower(trim($host));
+
+        if ($connection === 'pgsql') {
+            // Only Supabase's official direct and session-pooler hostnames
+            // are accepted by the public installer. This is not a generic
+            // remote-database or outbound-request proxy.
+            $directHost = (bool) preg_match('/^db\.[a-z0-9]{20}\.supabase\.co$/', $normalized);
+            $poolerHost = (bool) preg_match('/^aws-[0-9]+-[a-z0-9-]+\.pooler\.supabase\.com$/', $normalized);
+
+            return $directHost || $poolerHost;
+        }
+
+        if ($connection !== 'mysql') {
+            return false;
+        }
+
+        if ($this->isLocalDatabaseHost($normalized)) {
             return true;
         }
 
@@ -126,8 +142,7 @@ class InstallationManager
             return false;
         }
 
-        $normalized = trim($host);
-        if ($normalized === '' || preg_match('/[\s\r\n\'"<>;&|`$]/', $normalized)) {
+        if ($normalized === '' || preg_match('/[\s\r\n\'"<>;&|$]/', $normalized)) {
             return false;
         }
 
@@ -997,12 +1012,22 @@ class InstallationManager
             [
                 'name' => 'PDO MySQL (required)',
                 'category' => 'database',
-                'required' => true,
+                'required' => ! extension_loaded('pdo_pgsql'),
                 'pass' => extension_loaded('pdo_mysql'),
-                'status' => extension_loaded('pdo_mysql') ? 'PASS' : 'MISSING',
-                'current_value' => extension_loaded('pdo_mysql') ? 'Enabled' : 'Missing',
-                'description' => 'Primary database driver for production order and transaction storage.',
-                'remediation' => 'In cPanel, open "Select PHP Version" -> "Extensions" tab and enable "pdo_mysql".',
+                'status' => extension_loaded('pdo_mysql') ? 'PASS' : 'OPTIONAL',
+                'current_value' => extension_loaded('pdo_mysql') ? 'Enabled' : 'Not loaded',
+                'description' => 'Required only when the MySQL / MariaDB database option is selected.',
+                'remediation' => 'Enable pdo_mysql when selecting MySQL / MariaDB.',
+            ],
+            [
+                'name' => 'PDO PostgreSQL (required)',
+                'category' => 'database',
+                'required' => ! extension_loaded('pdo_mysql'),
+                'pass' => extension_loaded('pdo_pgsql'),
+                'status' => extension_loaded('pdo_pgsql') ? 'PASS' : 'OPTIONAL',
+                'current_value' => extension_loaded('pdo_pgsql') ? 'Enabled' : 'Not loaded',
+                'description' => 'Required only when Supabase PostgreSQL is selected.',
+                'remediation' => 'Enable pdo_pgsql when selecting Supabase PostgreSQL.',
             ],
             [
                 'name' => 'PDO SQLite (optional)',
@@ -1018,11 +1043,11 @@ class InstallationManager
                 'name' => 'Database Connectivity Prerequisites',
                 'category' => 'database',
                 'required' => true,
-                'pass' => extension_loaded('pdo') && extension_loaded('pdo_mysql'),
-                'status' => (extension_loaded('pdo') && extension_loaded('pdo_mysql')) ? 'PASS' : 'FAILED',
-                'current_value' => (extension_loaded('pdo') && extension_loaded('pdo_mysql')) ? 'Ready for MySQL 5.7+ / 8.0+' : 'PDO MySQL missing',
-                'description' => 'MySQL database connectivity requires both PDO and the MySQL PDO driver.',
-                'remediation' => 'Create a database in cPanel "MySQL Databases" and enable the pdo_mysql extension.',
+                'pass' => extension_loaded('pdo') && (extension_loaded('pdo_mysql') || extension_loaded('pdo_pgsql')),
+                'status' => (extension_loaded('pdo') && (extension_loaded('pdo_mysql') || extension_loaded('pdo_pgsql'))) ? 'PASS' : 'FAILED',
+                'current_value' => (extension_loaded('pdo') && (extension_loaded('pdo_mysql') || extension_loaded('pdo_pgsql'))) ? 'At least one supported PDO database driver is enabled' : 'Enable pdo_mysql or pdo_pgsql',
+                'description' => 'At least one supported PDO driver is required. The selected driver is checked again during installation.',
+                'remediation' => 'Enable pdo_mysql for MySQL / MariaDB or pdo_pgsql for Supabase PostgreSQL.',
             ],
 
             // ── Filesystem Permissions ────────────────────────────────────────
@@ -1317,8 +1342,14 @@ class InstallationManager
         if ($dbHost === '' || preg_match('/[\r\n]/', $dbHost)) {
             return 'Invalid database host.';
         }
-        if (! $this->isAllowedDatabaseHost($dbHost)) {
-            return 'Database host must be local (127.0.0.1 or localhost) for security during web installation.';
+        $dbConnection = (string) ($data['db_connection'] ?? 'mysql');
+        if (! in_array($dbConnection, ['mysql', 'pgsql'], true)) {
+            return 'Choose MySQL or Supabase PostgreSQL as the database driver.';
+        }
+        if (! $this->isAllowedDatabaseHost($dbHost, $dbConnection)) {
+            return $dbConnection === 'pgsql'
+                ? 'Use the Supabase direct database hostname or Supabase session-pooler hostname shown in the Connect dialog.'
+                : 'Database host must be local (127.0.0.1 or localhost) for security during web installation.';
         }
         if ($dbPort < 1 || $dbPort > 65535) {
             return 'Database port must be between 1 and 65535.';
@@ -1407,50 +1438,99 @@ class InstallationManager
 
     public function configureDatabase(array $data): void
     {
-        if (($data['db_connection'] ?? null) !== 'mysql') {
-            throw new RuntimeException('Only MySQL is supported as the application database.');
+        $connection = (string) ($data['db_connection'] ?? 'mysql');
+        if (! in_array($connection, ['mysql', 'pgsql'], true)) {
+            throw new RuntimeException('Only MySQL is supported for the mysql driver; Supabase PostgreSQL uses pgsql.');
+        }
+
+        if (! $this->isAllowedDatabaseHost((string) ($data['db_host'] ?? ''), $connection)) {
+            throw new RuntimeException('The database host is not permitted for the selected database driver.');
         }
 
         config([
-            'database.default' => 'mysql',
-            'database.connections.mysql.host' => $data['db_host'],
-            'database.connections.mysql.port' => $data['db_port'],
-            'database.connections.mysql.database' => $data['db_database'],
-            'database.connections.mysql.username' => $data['db_username'],
-            'database.connections.mysql.password' => $data['db_password'] ?? '',
+            'database.default' => $connection,
+            "database.connections.{$connection}.host" => $data['db_host'],
+            "database.connections.{$connection}.port" => $data['db_port'],
+            "database.connections.{$connection}.database" => $data['db_database'],
+            "database.connections.{$connection}.username" => $data['db_username'],
+            "database.connections.{$connection}.password" => $data['db_password'] ?? '',
         ]);
 
-        DB::purge('mysql');
+        if ($connection === 'pgsql') {
+            config([
+                'database.connections.pgsql.search_path' => 'upi_gateway',
+                'database.connections.pgsql.sslmode' => 'require',
+            ]);
+        }
+
+        DB::purge($connection);
     }
 
     public function testDatabaseConnection(array $data): void
     {
-        if (! $this->isAllowedDatabaseHost($data['db_host'] ?? '')) {
-            throw new RuntimeException('Database host must be local (127.0.0.1 or localhost) for security during web installation.');
+        $connectionName = (string) ($data['db_connection'] ?? 'mysql');
+        if (! $this->isAllowedDatabaseHost((string) ($data['db_host'] ?? ''), $connectionName)) {
+            throw new RuntimeException($connectionName === 'pgsql'
+                ? 'Use the Supabase direct database hostname or session-pooler hostname shown in the Connect dialog.'
+                : 'Database host must be local (127.0.0.1 or localhost) for security during web installation.');
         }
 
         $originalDefault = config('database.default');
-        $originalConnection = config('database.connections.mysql');
+        $originalConnection = config("database.connections.{$connectionName}");
 
         try {
             $this->configureDatabase($data);
-            DB::connection('mysql')->select('SELECT 1');
-            $tables = DB::connection('mysql')->select(
-                'SELECT COUNT(*) AS total FROM information_schema.tables WHERE table_schema = DATABASE()'
-            );
+            $connection = DB::connection($connectionName);
+            $connection->select('SELECT 1');
+
+            if ($connectionName === 'pgsql') {
+                // Gateway tables live in a private schema, separate from the
+                // Supabase public schema and the HANI.S application tables.
+                $connection->statement('CREATE SCHEMA IF NOT EXISTS upi_gateway');
+                DB::purge('pgsql');
+                $connection = DB::connection('pgsql');
+
+                $schema = $connection->selectOne('SELECT current_schema() AS schema_name');
+                if (($schema->schema_name ?? null) !== 'upi_gateway') {
+                    throw new RuntimeException('The Supabase connection could not select the private upi_gateway schema.');
+                }
+
+                $privileges = $connection->selectOne(
+                    "SELECT has_schema_privilege(current_user, 'upi_gateway', 'USAGE') AS can_use,
+                            has_schema_privilege(current_user, 'upi_gateway', 'CREATE') AS can_create"
+                );
+                if (filter_var($privileges->can_use ?? false, FILTER_VALIDATE_BOOLEAN) !== true
+                    || filter_var($privileges->can_create ?? false, FILTER_VALIDATE_BOOLEAN) !== true) {
+                    throw new RuntimeException('The Supabase database user needs USAGE and CREATE privileges on the upi_gateway schema.');
+                }
+
+                $tables = $connection->select(
+                    "SELECT COUNT(*) AS total FROM information_schema.tables
+                     WHERE table_schema = 'upi_gateway' AND table_type = 'BASE TABLE'"
+                );
+            } else {
+                $tables = $connection->select(
+                    'SELECT COUNT(*) AS total FROM information_schema.tables WHERE table_schema = DATABASE()'
+                );
+            }
+
             $existingTables = (int) ($tables[0]->total ?? 0);
             $savedEnvironment = is_file($this->envPath()) ? (string) file_get_contents($this->envPath()) : '';
             $sameIncompleteTarget = $this->hasIncompleteSetup()
                 && $savedEnvironment !== ''
-                && $this->valueFromEnvironment($savedEnvironment, 'DB_DATABASE') === $data['db_database'];
+                && $this->valueFromEnvironment($savedEnvironment, 'DB_CONNECTION') === $connectionName
+                && $this->valueFromEnvironment($savedEnvironment, 'DB_DATABASE') === $data['db_database']
+                && ($connectionName !== 'pgsql'
+                    || $this->valueFromEnvironment($savedEnvironment, 'DB_SCHEMA') === 'upi_gateway');
+
             if ($existingTables > 0 && ! $sameIncompleteTarget) {
-                throw new RuntimeException('Choose an empty database for a fresh installation. Existing tables require a documented recovery process.');
+                throw new RuntimeException('Choose an empty database/schema for a fresh installation. Existing tables require a documented recovery process.');
             }
         } catch (Throwable $e) {
-            DB::purge('mysql');
+            DB::purge($connectionName);
             config([
                 'database.default' => $originalDefault,
-                'database.connections.mysql' => $originalConnection,
+                "database.connections.{$connectionName}" => $originalConnection,
             ]);
 
             throw $e;
@@ -1484,17 +1564,19 @@ class InstallationManager
             'options' => ['min_range' => 1, 'max_range' => 65535],
         ]);
 
-        if (($environment['DB_CONNECTION'] ?? '') !== 'mysql'
+        $connection = (string) ($environment['DB_CONNECTION'] ?? '');
+        if (! in_array($connection, ['mysql', 'pgsql'], true)
             || $host === ''
             || $database === ''
             || $username === ''
-            || $port === false) {
+            || $port === false
+            || ($connection === 'pgsql' && ($environment['DB_SCHEMA'] ?? '') !== 'upi_gateway')) {
             return false;
         }
 
         try {
             $this->testDatabaseConnection([
-                'db_connection' => 'mysql',
+                'db_connection' => $connection,
                 'db_host' => $host,
                 'db_port' => $port,
                 'db_database' => $database,
@@ -1563,6 +1645,8 @@ class InstallationManager
             'DB_DATABASE' => $this->envValue($data['db_database']),
             'DB_USERNAME' => $this->envValue($data['db_username'] ?? ''),
             'DB_PASSWORD' => $this->envValue($data['db_password'] ?? ''),
+            'DB_SCHEMA' => ($data['db_connection'] ?? 'mysql') === 'pgsql' ? 'upi_gateway' : 'public',
+            'DB_SSLMODE' => ($data['db_connection'] ?? 'mysql') === 'pgsql' ? 'require' : 'prefer',
         ];
 
         if (($data['mail_mailer'] ?? 'log') === 'smtp') {

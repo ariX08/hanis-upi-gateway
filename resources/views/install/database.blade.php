@@ -1,10 +1,10 @@
 @extends('install.layout')
-@php $step = 2; @endphp
+@php $step = 2; $dbDriver = old('db_connection', 'mysql'); @endphp
 
 @section('content')
 <p class="installer-kicker">Step 2 · Database</p>
 <h1 class="mt-2 text-2xl font-bold text-slate-950 sm:text-3xl">Connect your database</h1>
-<p class="mt-2 text-sm leading-6 text-slate-500">Enter the MySQL credentials provided by your hosting provider.</p>
+<p class="mt-2 text-sm leading-6 text-slate-500">Choose MySQL / MariaDB or your existing Supabase PostgreSQL database.</p>
 
 <form method="POST" action="{{ route('install.database.save') }}" class="mt-6 space-y-5">
     @csrf
@@ -27,31 +27,38 @@
         <div class="mt-1 text-xs text-slate-500">Auto-detected application URL. Ensure this includes HTTPS and any subdirectory path.</div>
     </div>
 
-    <input type="hidden" name="db_connection" value="mysql">
+    <div>
+        <label class="label" for="db_connection">Database provider</label>
+        <select id="db_connection" name="db_connection" class="input">
+            <option value="mysql" @selected($dbDriver === 'mysql')>MySQL 8 / MariaDB 10 or 11</option>
+            <option value="pgsql" @selected($dbDriver === 'pgsql')>Supabase PostgreSQL</option>
+        </select>
+    </div>
     <div class="installer-note flex items-start gap-3 px-4 py-3.5 text-sm leading-6 text-slate-600">
         <x-icon name="shield" class="mt-0.5 h-4 w-4 shrink-0 text-brand-600" />
-        MySQL is required. Enter the credentials for your application database.
+        <span id="mysql_help" @class(['hidden' => $dbDriver !== 'mysql'])>Use the local MySQL / MariaDB database created by your hosting provider.</span>
+        <span id="pgsql_help" @class(['hidden' => $dbDriver !== 'pgsql'])>Use Supabase Dashboard → Connect → Session pooler. Choose port 5432, copy its exact host and username, and keep SSL enabled. The installer creates a private upi_gateway schema automatically.</span>
     </div>
 
-    <div id="mysql_fields" class="space-y-4">
+    <div id="database_fields" class="space-y-4">
         <div class="grid gap-3 sm:grid-cols-3">
             <div class="sm:col-span-2">
                 <label class="label">Host</label>
-                <input type="text" name="db_host" value="{{ old('db_host', '127.0.0.1') }}" class="input" placeholder="127.0.0.1">
+                <input type="text" name="db_host" value="{{ old('db_host', $dbDriver === 'pgsql' ? '' : '127.0.0.1') }}" class="input" placeholder="{{ $dbDriver === 'pgsql' ? 'aws-0-region.pooler.supabase.com' : '127.0.0.1' }}">
             </div>
             <div>
                 <label class="label">Port</label>
-                <input type="text" name="db_port" value="{{ old('db_port', '3306') }}" class="input" placeholder="3306">
+                <input type="text" name="db_port" value="{{ old('db_port', $dbDriver === 'pgsql' ? '5432' : '3306') }}" class="input" placeholder="{{ $dbDriver === 'pgsql' ? '5432' : '3306' }}">
             </div>
         </div>
         <div>
             <label class="label">Database Name</label>
-            <input type="text" name="db_database" value="{{ old('db_database', 'upi_gateway') }}" class="input" placeholder="upi_gateway">
+            <input type="text" name="db_database" value="{{ old('db_database', $dbDriver === 'pgsql' ? 'postgres' : 'upi_gateway') }}" class="input" placeholder="{{ $dbDriver === 'pgsql' ? 'postgres' : 'upi_gateway' }}">
         </div>
         <div class="grid gap-3 sm:grid-cols-2">
             <div>
                 <label class="label">Username</label>
-                <input type="text" name="db_username" value="{{ old('db_username', 'root') }}" class="input">
+                <input type="text" name="db_username" value="{{ old('db_username', $dbDriver === 'pgsql' ? '' : 'root') }}" class="input" placeholder="{{ $dbDriver === 'pgsql' ? 'postgres.PROJECT_REF' : 'root' }}">
             </div>
             <div>
                 <label class="label">Password</label>
@@ -59,6 +66,36 @@
             </div>
         </div>
     </div>
+
+    <script>
+        (() => {
+            const selector = document.getElementById('db_connection');
+            const mysqlHelp = document.getElementById('mysql_help');
+            const pgsqlHelp = document.getElementById('pgsql_help');
+            const host = document.querySelector('[name="db_host"]');
+            const port = document.querySelector('[name="db_port"]');
+            const database = document.querySelector('[name="db_database"]');
+            const username = document.querySelector('[name="db_username"]');
+            if (!selector) return;
+
+            selector.addEventListener('change', () => {
+                const isPostgres = selector.value === 'pgsql';
+                mysqlHelp?.classList.toggle('hidden', isPostgres);
+                pgsqlHelp?.classList.toggle('hidden', !isPostgres);
+                host.placeholder = isPostgres ? 'aws-0-region.pooler.supabase.com' : '127.0.0.1';
+                port.placeholder = isPostgres ? '5432' : '3306';
+                if (port.value === '3306' || port.value === '5432' || !port.value) {
+                    port.value = isPostgres ? '5432' : '3306';
+                }
+                database.placeholder = isPostgres ? 'postgres' : 'upi_gateway';
+                if (database.value === 'upi_gateway' || database.value === 'postgres' || !database.value) {
+                    database.value = isPostgres ? 'postgres' : 'upi_gateway';
+                }
+                username.placeholder = isPostgres ? 'postgres.PROJECT_REF' : 'root';
+                if (username.value === 'root' && isPostgres) username.value = '';
+            });
+        })();
+    </script>
 
     <div class="space-y-3 border-t pt-5">
         <h2 class="font-semibold text-slate-900">Application services</h2>

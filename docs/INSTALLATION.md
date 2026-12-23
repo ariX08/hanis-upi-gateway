@@ -8,7 +8,7 @@ The SaaS wizard enables public merchant signup by default. New merchant signups 
 
 Open the installer to initialise the private setup token. In your hosting File Manager, open `storage/installer-setup-token` in the application directory and copy the 64 characters before the colon. Alternatively, run `php artisan installer:token` in that directory. Enter the token only in the installer on your site. If it expires, refresh the installer and retrieve the current token.
 
-Verify PHP 8.2+ and required extensions: PDO, PDO MySQL, OpenSSL, mbstring, tokenizer, JSON, cURL, fileinfo, XML, and BCMath. Ensure PHP Session Support is enabled, and pre-compiled production assets (`public/build/manifest.json`) are present. Create an empty MySQL 8.x or MariaDB 10.x/11.x database and a user able to create and alter tables. The prepared package must contain `vendor/autoload.php` and `public/build/`. Pre-built production packages are available directly via **GitHub Code → Download ZIP** (`main.zip`), from [GitHub Releases (`latest-main`)](https://github.com/mynkdev-21/upi-gateway/releases/tag/latest-main), or as GitHub Actions artifacts (see [CPANEL.md](CPANEL.md#obtaining-the-production-package)).
+Verify PHP 8.2+ and required extensions: PDO, the selected database driver (`pdo_mysql` for MySQL / MariaDB or `pdo_pgsql` for Supabase PostgreSQL), OpenSSL, mbstring, tokenizer, JSON, cURL, fileinfo, XML, and BCMath. Ensure PHP Session Support is enabled, and pre-compiled production assets (`public/build/manifest.json`) are present. Choose either an empty MySQL 8.x / MariaDB 10.x/11.x database or an existing Supabase PostgreSQL project. The prepared package must contain `vendor/autoload.php` and `public/build/`. Pre-built production packages are available directly via **GitHub Code → Download ZIP** (`main.zip`), from [GitHub Releases (`latest-main`)](https://github.com/mynkdev-21/upi-gateway/releases/tag/latest-main), or as GitHub Actions artifacts (see [CPANEL.md](CPANEL.md#obtaining-the-production-package)).
 
 ### Universal Deployment Topologies
 
@@ -27,11 +27,35 @@ The installer performs browser checks of clean routing, actual production assets
 
 The document root or URL mount must expose only Laravel's `public/` directory. `storage/` and `bootstrap/cache/` must be writable by PHP, and the application must be able to create `.env`. Use HTTPS in production. SQLite is not supported at runtime.
 
+## Supabase PostgreSQL (reuse an existing Supabase project)
+
+The installer can store the gateway in a dedicated `upi_gateway` schema inside your existing Supabase PostgreSQL database. It does not use the Supabase Data API, Auth API key, anon key or service-role key for database access. Laravel connects directly using PDO PostgreSQL and the database password.
+
+1. In Supabase Dashboard, open your existing project and select **Connect**.
+2. Choose **Session pooler** and copy the connection details. Use the displayed hostname exactly, port **5432**, database **postgres**, and the displayed username (usually `postgres.[PROJECT_REF]`). Use the database password you set for the project.
+3. In the gateway installer, choose **Supabase PostgreSQL**. Enter the hostname, port, database, username and password from the Connect dialog. The gateway requires HTTPS for its own website and TLS for the database connection.
+4. The installer creates the private `upi_gateway` schema, verifies that the database user can use and create objects in it, and keeps all gateway tables in that schema. It does not put gateway tables into Supabase's `public` schema.
+5. Keep `upi_gateway` out of the Supabase Data API's exposed schemas. Do not add it to the list of schemas exposed to `anon` or `authenticated` clients. The Laravel server accesses it directly with the database connection.
+
+Use the **Session pooler**, not the transaction pooler, for this Laravel application. Session mode uses port 5432 and supports prepared statements. Transaction mode normally uses port 6543 and is intended for short-lived/serverless connections; it does not support prepared statements. Supabase's direct database endpoint may require IPv6, so the session pooler is the practical option on IPv4-only hosts.
+
+The saved production environment uses:
+
+```dotenv
+DB_CONNECTION=pgsql
+DB_PORT=5432
+DB_DATABASE=postgres
+DB_SCHEMA=upi_gateway
+DB_SSLMODE=require
+```
+
+Keep the hostname, exact username and password from Supabase's Connect dialog. Never put the database password in frontend variables, browser code, Git commits or screenshots. The database password is separate from Supabase publishable, anon and service-role API keys.
+
 ## Step-by-step wizard
 
 1. Open `https://yourdomain.com/install` (or `https://yourdomain.com/subdirectory/install`).
 2. On **Server Requirements**, confirm green checks for PHP 8.2+, 9 required extensions, Session Support, Writable Paths, and Production Assets (`public/build/`). If running in a subdirectory on Nginx, review the diagnostic recommendations. Fix any missing extensions or permissions and refresh.
-3. On **Database Setup**, enter the current setup token, review the included licence and tick the acknowledgement. Verify the detected application URL, then enter the host, port, database name, username and password for the empty MySQL database. Test the connection and save the configuration.
+3. On **Database Setup**, enter the current setup token, review the included licence and tick the acknowledgement. Choose MySQL / MariaDB or Supabase PostgreSQL, verify the detected application URL, enter the selected database connection details, then test the connection and save the configuration.
 4. After connection success, the wizard writes `.env` atomically, generates `APP_KEY` when needed, applies production-safe settings, and continues. If your browser session expires before admin creation, return to Database Configuration and select **Resume saved setup** with the current private token.
 5. On **Run Migrations**, start migration to create the required tables. Failures show a generic message; fix database permissions/settings and retry.
 6. On **Create Admin Account**, enter Full Name, Email Address, Password, and Confirm Password. The password must be at least 10 characters.

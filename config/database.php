@@ -32,8 +32,7 @@ return [
 
     'connections' => [
 
-        // SQLite is retained only for isolated PHPUnit runs. The installer and
-        // supported application runtime require MySQL.
+        // SQLite is retained only for isolated PHPUnit runs. Production supports MySQL and PostgreSQL.
         'sqlite' => [
             'driver' => 'sqlite',
             'url' => env('DB_URL'),
@@ -97,8 +96,13 @@ return [
             'charset' => env('DB_CHARSET', 'utf8'),
             'prefix' => '',
             'prefix_indexes' => true,
-            'search_path' => 'public',
-            'sslmode' => env('DB_SSLMODE', 'prefer'),
+            // Keep the gateway tables in a private schema instead of Supabase's
+            // exposed public schema. The installer creates this schema on first setup.
+            'search_path' => env('DB_SCHEMA', 'public'),
+            // Supabase connections must be encrypted. "require" enforces TLS;
+            // deployments with a CA bundle can opt into "verify-full".
+            'sslmode' => env('DB_SSLMODE', 'require'),
+            'sslrootcert' => env('DB_SSLROOTCERT'),
         ],
 
         'sqlsrv' => [

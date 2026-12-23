@@ -41,7 +41,7 @@ A self-hosted UPI gateway for platforms that sell payment tools to Indian mercha
 <p align="center">
   <img src="https://img.shields.io/badge/Laravel-12-FF2D20?style=for-the-badge&logo=laravel&logoColor=white" alt="Laravel 12"/>
   <img src="https://img.shields.io/badge/PHP-8.2+-777BB4?style=for-the-badge&logo=php&logoColor=white" alt="PHP 8.2+"/>
-  <img src="https://img.shields.io/badge/MySQL-8.0-4479A1?style=for-the-badge&logo=mysql&logoColor=white" alt="MySQL"/>
+  <img src="https://img.shields.io/badge/Databases-MySQL%20%7C%20PostgreSQL-4479A1?style=for-the-badge&logo=postgresql&logoColor=white" alt="MySQL and PostgreSQL"/>
   <img src="https://img.shields.io/badge/License-MIT-16A34A?style=for-the-badge" alt="MIT License"/>
 </p>
 
@@ -69,9 +69,11 @@ Compare billed and verified amounts, open an invoice or review a merchant’s pa
 [![Billing overview with collection totals, a pending verification and the invoice register](screenshots/admin-billing.png)](screenshots/admin-billing.png)
 
 ## Quick installation
+For an existing Supabase project, see the [Supabase PostgreSQL installation guide](docs/INSTALLATION.md#supabase-postgresql-reuse-an-existing-supabase-project).
+
 
 1. Download and extract the [SaaS repository ZIP](https://github.com/mynkdev-21/UPI-Gateway-saas/archive/refs/heads/main.zip). It includes the production PHP dependencies in `vendor/` and the compiled frontend in `public/build/`.
-2. Use PHP 8.2 or newer with the required extensions and create an empty MySQL or MariaDB database. Give the application’s database user permission to create and alter tables.
+2. Use PHP 8.2 or newer with the required extensions and choose either MySQL 8 / MariaDB or an existing Supabase PostgreSQL project. Supabase installations use a private `upi_gateway` schema in the existing database.
 3. Enable HTTPS and point the site’s document root at Laravel’s `public/` directory. Keep the project root and private storage outside the public web root.
 4. Open `/install` and complete the requirements check. The database step asks for a private setup token. Copy the 64 characters before the colon in `storage/installer-setup-token`, or run `php artisan installer:token` from the application directory.
 5. Confirm the application URL and licence, test the database connection, run the migrations and create the first administrator. The wizard locks after setup.
