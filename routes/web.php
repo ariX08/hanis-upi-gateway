@@ -78,7 +78,20 @@ Route::post('/__upi_deployment_check', function (Request $request, InstallationM
 });
 
 // ── Installer ─────────────────────────────────────────────────────────────────
-Route::any('/install.php', function () {
+Route::any('/install.php', function (Request $request) {
+    // Render deployments use the Laravel installer, which supports the
+    // environment-backed one-time setup token and Supabase PostgreSQL.
+    // The standalone install.php wizard remains available for cPanel/VPS
+    // installations that do not configure INSTALLER_SETUP_TOKEN.
+    $environmentSetupToken = config('installer.setup_token');
+    if (is_string($environmentSetupToken) && $environmentSetupToken !== '') {
+        $destination = $request->isMethod('GET') && $request->query('step') === 'database'
+            ? route('install.database')
+            : route('install.index');
+
+        return redirect()->to($destination, $request->isMethod('GET') ? 302 : 303);
+    }
+
     http_response_code(200);
     $GLOBALS['__installer_location'] = null;
     @header_remove();
