@@ -99,8 +99,8 @@ return [
             // Keep the gateway tables in a private schema instead of Supabase's
             // exposed public schema. The installer creates this schema on first setup.
             'search_path' => env('DB_SCHEMA', 'public'),
-            // Supabase connections must be encrypted. Use verify-full plus
-            // DB_SSLROOTCERT when a root CA is configured.
+            // Supabase connections must be encrypted. "require" enforces TLS;
+            // deployments with a CA bundle can opt into "verify-full".
             'sslmode' => env('DB_SSLMODE', 'require'),
             'sslrootcert' => env('DB_SSLROOTCERT'),
         ],
