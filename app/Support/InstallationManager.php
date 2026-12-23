@@ -1438,50 +1438,99 @@ class InstallationManager
 
     public function configureDatabase(array $data): void
     {
-        if (($data['db_connection'] ?? null) !== 'mysql') {
-            throw new RuntimeException('Only MySQL is supported as the application database.');
+        $connection = (string) ($data['db_connection'] ?? 'mysql');
+        if (! in_array($connection, ['mysql', 'pgsql'], true)) {
+            throw new RuntimeException('Only MySQL and Supabase PostgreSQL are supported as application databases.');
+        }
+
+        if (! $this->isAllowedDatabaseHost((string) ($data['db_host'] ?? ''), $connection)) {
+            throw new RuntimeException('The database host is not permitted for the selected database driver.');
         }
 
         config([
-            'database.default' => 'mysql',
-            'database.connections.mysql.host' => $data['db_host'],
-            'database.connections.mysql.port' => $data['db_port'],
-            'database.connections.mysql.database' => $data['db_database'],
-            'database.connections.mysql.username' => $data['db_username'],
-            'database.connections.mysql.password' => $data['db_password'] ?? '',
+            'database.default' => $connection,
+            "database.connections.{$connection}.host" => $data['db_host'],
+            "database.connections.{$connection}.port" => $data['db_port'],
+            "database.connections.{$connection}.database" => $data['db_database'],
+            "database.connections.{$connection}.username" => $data['db_username'],
+            "database.connections.{$connection}.password" => $data['db_password'] ?? '',
         ]);
 
-        DB::purge('mysql');
+        if ($connection === 'pgsql') {
+            config([
+                'database.connections.pgsql.search_path' => 'upi_gateway',
+                'database.connections.pgsql.sslmode' => 'require',
+            ]);
+        }
+
+        DB::purge($connection);
     }
 
     public function testDatabaseConnection(array $data): void
     {
-        if (! $this->isAllowedDatabaseHost($data['db_host'] ?? '')) {
-            throw new RuntimeException('Database host must be local (127.0.0.1 or localhost) for security during web installation.');
+        $connectionName = (string) ($data['db_connection'] ?? 'mysql');
+        if (! $this->isAllowedDatabaseHost((string) ($data['db_host'] ?? ''), $connectionName)) {
+            throw new RuntimeException($connectionName === 'pgsql'
+                ? 'Use the Supabase direct database hostname or session-pooler hostname shown in the Connect dialog.'
+                : 'Database host must be local (127.0.0.1 or localhost) for security during web installation.');
         }
 
         $originalDefault = config('database.default');
-        $originalConnection = config('database.connections.mysql');
+        $originalConnection = config("database.connections.{$connectionName}");
 
         try {
             $this->configureDatabase($data);
-            DB::connection('mysql')->select('SELECT 1');
-            $tables = DB::connection('mysql')->select(
-                'SELECT COUNT(*) AS total FROM information_schema.tables WHERE table_schema = DATABASE()'
-            );
+            $connection = DB::connection($connectionName);
+            $connection->select('SELECT 1');
+
+            if ($connectionName === 'pgsql') {
+                // Gateway tables live in a private schema, separate from the
+                // Supabase public schema and the HANI.S application tables.
+                $connection->statement('CREATE SCHEMA IF NOT EXISTS upi_gateway');
+                DB::purge('pgsql');
+                $connection = DB::connection('pgsql');
+
+                $schema = $connection->selectOne('SELECT current_schema() AS schema_name');
+                if (($schema->schema_name ?? null) !== 'upi_gateway') {
+                    throw new RuntimeException('The Supabase connection could not select the private upi_gateway schema.');
+                }
+
+                $privileges = $connection->selectOne(
+                    "SELECT has_schema_privilege(current_user, 'upi_gateway', 'USAGE') AS can_use,
+                            has_schema_privilege(current_user, 'upi_gateway', 'CREATE') AS can_create"
+                );
+                if (filter_var($privileges->can_use ?? false, FILTER_VALIDATE_BOOLEAN) !== true
+                    || filter_var($privileges->can_create ?? false, FILTER_VALIDATE_BOOLEAN) !== true) {
+                    throw new RuntimeException('The Supabase database user needs USAGE and CREATE privileges on the upi_gateway schema.');
+                }
+
+                $tables = $connection->select(
+                    "SELECT COUNT(*) AS total FROM information_schema.tables
+                     WHERE table_schema = 'upi_gateway' AND table_type = 'BASE TABLE'"
+                );
+            } else {
+                $tables = $connection->select(
+                    'SELECT COUNT(*) AS total FROM information_schema.tables WHERE table_schema = DATABASE()'
+                );
+            }
+
             $existingTables = (int) ($tables[0]->total ?? 0);
             $savedEnvironment = is_file($this->envPath()) ? (string) file_get_contents($this->envPath()) : '';
             $sameIncompleteTarget = $this->hasIncompleteSetup()
                 && $savedEnvironment !== ''
-                && $this->valueFromEnvironment($savedEnvironment, 'DB_DATABASE') === $data['db_database'];
+                && $this->valueFromEnvironment($savedEnvironment, 'DB_CONNECTION') === $connectionName
+                && $this->valueFromEnvironment($savedEnvironment, 'DB_DATABASE') === $data['db_database']
+                && ($connectionName !== 'pgsql'
+                    || $this->valueFromEnvironment($savedEnvironment, 'DB_SCHEMA') === 'upi_gateway');
+
             if ($existingTables > 0 && ! $sameIncompleteTarget) {
-                throw new RuntimeException('Choose an empty database for a fresh installation. Existing tables require a documented recovery process.');
+                throw new RuntimeException('Choose an empty database/schema for a fresh installation. Existing tables require a documented recovery process.');
             }
         } catch (Throwable $e) {
-            DB::purge('mysql');
+            DB::purge($connectionName);
             config([
                 'database.default' => $originalDefault,
-                'database.connections.mysql' => $originalConnection,
+                "database.connections.{$connectionName}" => $originalConnection,
             ]);
 
             throw $e;
