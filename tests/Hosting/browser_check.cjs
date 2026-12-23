@@ -54,7 +54,7 @@ const { chromium } = require(process.env.TEST_BROWSER_MODULE);
                 await page.getByRole('button', {name: 'Test Connection & Save Configuration'}).click();
                 stage = 'migrations';
                 await invalidCsrf('migrate');
-                await page.getByRole('button', {name: 'Run Database Migrations Now'}).click();
+                await page.getByRole('button', {name: 'Run Database Migrations Now', exact: true}).click();
                 stage = 'administrator preflight';
                 await waitPass();
                 await invalidCsrf('admin');

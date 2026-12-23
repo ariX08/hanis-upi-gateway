@@ -90,7 +90,7 @@ class AdminMerchantDashboardTest extends TestCase
                 ->assertSee(route('admin.merchants.orders', $parameters))->assertDontSee('Open checkout')
                 ->assertViewHas('readOnly', true);
             $this->get(route('admin.merchants.subscription', $parameters))->assertOk()
-                ->assertSee('Plan usage')->assertSee($merchant->subscription_ends_at->format('d M Y'))
+                ->assertSee('Plan usage')->assertSee($merchant->subscription_ends_at->copy()->utc()->format('d M Y'))
                 ->assertSee(route('admin.merchants.dashboard', $parameters))->assertDontSee('View plans and pay');
         }
 
