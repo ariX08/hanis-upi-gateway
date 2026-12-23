@@ -109,6 +109,7 @@ class InstallationWizardTest extends TestCase
 
     public function test_render_environment_setup_token_does_not_require_a_private_token_file(): void
     {
+        $this->beginInstallation();
         $token = str_repeat('a', 64);
         $tokenPath = storage_path('framework/testing/render-installer-token');
         config([
@@ -127,6 +128,7 @@ class InstallationWizardTest extends TestCase
 
     public function test_render_environment_setup_token_is_hashed_and_consumed_only_once(): void
     {
+        $this->beginInstallation();
         $token = str_repeat('b', 64);
         config(['installer.setup_token' => $token]);
         $installer = app(InstallationManager::class);
