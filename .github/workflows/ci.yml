@@ -5,6 +5,14 @@ on:
     branches: [ main, develop ]
   pull_request:
     branches: [ main ]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
 
 jobs:
   test:
@@ -154,8 +162,9 @@ jobs:
         run: php artisan test --stop-on-failure
 
   test-postgres:
-    name: PostgreSQL 16 · PHP 8.4 — Migrations & Schema
+    name: PostgreSQL 16 · PHP ${{ matrix.php }} — Migrations & Schema
     runs-on: ubuntu-latest
+    timeout-minutes: 20
 
     services:
       postgres:
@@ -172,16 +181,26 @@ jobs:
           --health-timeout 5s
           --health-retries 5
 
+    strategy:
+      fail-fast: false
+      matrix:
+        php: [ "8.2", "8.3", "8.4" ]
+
     steps:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Setup PHP 8.4 with PostgreSQL PDO
+      - name: Setup PHP ${{ matrix.php }} with PostgreSQL PDO
         uses: shivammathur/setup-php@v2
         with:
-          php-version: "8.4"
+          php-version: ${{ matrix.php }}
           extensions: mbstring, pdo, pdo_pgsql, curl, bcmath
           coverage: none
+
+      - name: Install PostgreSQL client
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes --no-install-recommends postgresql-client
 
       - name: Install dependencies
         run: composer install --no-interaction --prefer-dist --optimize-autoloader
@@ -198,11 +217,6 @@ jobs:
         run: |
           psql -h 127.0.0.1 -U postgres -d upi_gateway_pg_test -v ON_ERROR_STOP=1 -c "CREATE SCHEMA upi_gateway;"
 
-      - name: Configure PHPUnit for PostgreSQL
-        run: |
-          sed -i 's/name="DB_CONNECTION" value="sqlite"/name="DB_CONNECTION" value="pgsql"/' phpunit.xml
-          sed -i 's/name="DB_DATABASE" value=":memory:"/name="DB_DATABASE" value="upi_gateway_pg_test"/' phpunit.xml
-
       - name: Run PostgreSQL migration compatibility test
         env:
           DB_CONNECTION: pgsql
@@ -213,4 +227,5 @@ jobs:
           DB_PASSWORD: password
           DB_SCHEMA: upi_gateway
           DB_SSLMODE: prefer
+          REQUIRE_POSTGRES_COMPATIBILITY_TEST: "true"
         run: php artisan test --filter=PostgresDatabaseCompatibilityTest --stop-on-failure
