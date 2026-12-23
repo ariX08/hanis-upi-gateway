@@ -23,6 +23,10 @@ return [
     // Minimum seconds between two provider status checks for the same order.
     'check_interval_seconds' => 3,
 
+    // Secret for the fixed-purpose Render scheduler/queue runner endpoint.
+    // Keep the same value in the HANI.S Cloudflare Worker secret store.
+    'cron_secret' => env('GATEWAY_CRON_SECRET'),
+
     // ── Provider verification concurrency & locking ───────────────────────────
     // Lease seconds for active provider verification.
     'verification_lease_seconds' => max(15, (int) env('GATEWAY_VERIFICATION_LEASE_SECONDS', 120)),
