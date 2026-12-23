@@ -105,7 +105,7 @@ class InstallController extends Controller
 
         $data = $request->validate([
             'license_acceptance' => ['accepted'],
-            'db_connection' => 'required|in:mysql',
+            'db_connection' => 'required|in:mysql,pgsql',
             'db_host' => ['required', 'string', 'max:255', 'not_regex:/[\r\n]/'],
             'db_port' => ['required', 'integer', 'between:1,65535'],
             'db_database' => ['required', 'string', 'max:64', 'regex:/^[A-Za-z0-9_$-]+$/'],
@@ -132,9 +132,12 @@ class InstallController extends Controller
                 ->withInput($safeInput);
         }
 
-        if (! $this->installer->isAllowedDatabaseHost($data['db_host'])) {
+        if (! $this->installer->isAllowedDatabaseHost($data['db_host'], $data['db_connection'])) {
+            $message = $data['db_connection'] === 'pgsql'
+                ? 'Use the Supabase direct database hostname or session-pooler hostname shown in the Connect dialog.'
+                : 'Database host must be local (127.0.0.1 or localhost) for security during web installation.';
             return back()
-                ->withErrors(['db_host' => 'Database host must be local (127.0.0.1 or localhost) for security during web installation.'])
+                ->withErrors(['db_host' => $message])
                 ->withInput($safeInput);
         }
 
