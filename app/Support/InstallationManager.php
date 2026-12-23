@@ -5,6 +5,7 @@ namespace App\Support;
 use App\Models\User;
 use Dotenv\Dotenv;
 use Illuminate\Encryption\Encrypter;
+use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Schema;
@@ -83,6 +84,14 @@ class InstallationManager
             if (! is_file($this->envPath()) && ! $this->hasIncompleteSetup()) {
                 $this->createPrivateFile($this->inProgressPath(), bin2hex(random_bytes(32)));
             }
+            // Render Free has no Shell or private file manager. When an
+            // operator supplies INSTALLER_SETUP_TOKEN, keep the authorization
+            // secret in the hosting environment and persist its one-time use
+            // in the database instead of generating an inaccessible file.
+            if ($this->configuredSetupToken() !== null) {
+                return;
+            }
+
             $record = $this->readTokenRecord();
             if ($record === null || $record['expires'] <= time()) {
                 $this->writeTokenRecord();
@@ -478,10 +487,42 @@ class InstallationManager
         return $token;
     }
 
+    private const SETUP_AUTHORIZATION_TABLE = 'installer_setup_authorizations';
+
+    private function configuredSetupToken(): ?string
+    {
+        $token = config('installer.setup_token');
+
+        return is_string($token) && trim($token) !== '' ? trim($token) : null;
+    }
+
+    private function setupTokenWasConsumed(string $token): bool
+    {
+        try {
+            $connection = DB::connection();
+            $schema = Schema::connection($connection->getName());
+
+            return $schema->hasTable(self::SETUP_AUTHORIZATION_TABLE)
+                && $connection->table(self::SETUP_AUTHORIZATION_TABLE)
+                    ->where('token_hash', hash('sha256', $token))
+                    ->exists();
+        } catch (Throwable) {
+            // The database is tested with the submitted settings before the
+            // token is consumed. A temporary connection failure must not
+            // disclose database details or prevent the normal connection test.
+            return false;
+        }
+    }
+
     public function ensureSetupToken(): string
     {
         if ($this->isInstalled()) {
             return '';
+        }
+
+        $configuredToken = $this->configuredSetupToken();
+        if ($configuredToken !== null) {
+            return preg_match('/^[a-f0-9]{64}$/', $configuredToken) ? $configuredToken : '';
         }
 
         return $this->withSetupLock(function (): string {
@@ -496,6 +537,14 @@ class InstallationManager
 
     public function getSetupToken(): ?string
     {
+        $configuredToken = $this->configuredSetupToken();
+        if ($configuredToken !== null) {
+            return preg_match('/^[a-f0-9]{64}$/', $configuredToken)
+                && ! $this->setupTokenWasConsumed($configuredToken)
+                    ? $configuredToken
+                    : null;
+        }
+
         $record = $this->readTokenRecord();
         if ($record !== null && $record['expires'] > time()) {
             return $record['token'];
@@ -510,6 +559,13 @@ class InstallationManager
             return false;
         }
 
+        $configuredToken = $this->configuredSetupToken();
+        if ($configuredToken !== null) {
+            return preg_match('/^[a-f0-9]{64}$/', $configuredToken)
+                && hash_equals($configuredToken, $token)
+                && ! $this->setupTokenWasConsumed($token);
+        }
+
         $record = $this->readTokenRecord();
 
         return $record !== null && $record['expires'] > time() && hash_equals($record['token'], $token);
@@ -518,12 +574,39 @@ class InstallationManager
     public function consumeSetupToken(?string $token): bool
     {
         return $this->withSetupLock(function () use ($token): bool {
-            if ($this->isInstalled()) {
+            if ($this->isInstalled() || ! $this->validSetupToken($token)) {
                 return false;
             }
-            if (! $this->validSetupToken($token)) {
-                return false;
+
+            if ($this->configuredSetupToken() !== null) {
+                $connection = DB::connection();
+                $schema = Schema::connection($connection->getName());
+
+                if (! $schema->hasTable(self::SETUP_AUTHORIZATION_TABLE)) {
+                    try {
+                        $schema->create(self::SETUP_AUTHORIZATION_TABLE, function (Blueprint $table): void {
+                            $table->char('token_hash', 64)->primary();
+                            $table->timestamp('consumed_at');
+                        });
+                    } catch (Throwable $e) {
+                        // Another request may have created the table between
+                        // the existence check and CREATE TABLE.
+                        if (! $schema->hasTable(self::SETUP_AUTHORIZATION_TABLE)) {
+                            throw $e;
+                        }
+                    }
+                }
+
+                // A unique hash makes consumption atomic across Render
+                // instances. The plaintext secret is never persisted.
+                return $connection->table(self::SETUP_AUTHORIZATION_TABLE)->insertOrIgnore([
+                    'token_hash' => hash('sha256', (string) $token),
+                    'consumed_at' => now(),
+                ]) === 1;
             }
+
+            // Traditional cPanel / VPS installations can still use the
+            // private-file token and retrieve it through Artisan or File Manager.
             $this->writeTokenRecord();
 
             return true;
@@ -1506,11 +1589,13 @@ class InstallationManager
 
                 $tables = $connection->select(
                     "SELECT COUNT(*) AS total FROM information_schema.tables
-                     WHERE table_schema = 'upi_gateway' AND table_type = 'BASE TABLE'"
+                     WHERE table_schema = 'upi_gateway' AND table_type = 'BASE TABLE'
+                       AND table_name <> 'installer_setup_authorizations'"
                 );
             } else {
                 $tables = $connection->select(
-                    'SELECT COUNT(*) AS total FROM information_schema.tables WHERE table_schema = DATABASE()'
+                    "SELECT COUNT(*) AS total FROM information_schema.tables
+                     WHERE table_schema = DATABASE() AND table_name <> 'installer_setup_authorizations'"
                 );
             }
 
