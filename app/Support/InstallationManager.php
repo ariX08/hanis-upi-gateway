@@ -84,7 +84,7 @@ class InstallationManager
             if (! is_file($this->envPath()) && ! $this->hasIncompleteSetup()) {
                 $this->createPrivateFile($this->inProgressPath(), bin2hex(random_bytes(32)));
             }
-            // Render Free has no Shell or private file manager. When an
+            // Render Free has no Shell, SSH, or private file manager. When an
             // operator supplies INSTALLER_SETUP_TOKEN, keep the authorization
             // secret in the hosting environment and persist its one-time use
             // in the database instead of generating an inaccessible file.
