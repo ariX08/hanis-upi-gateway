@@ -13,7 +13,13 @@ class PostgresDatabaseCompatibilityTest extends TestCase
 
     public function test_gateway_migrations_run_in_the_private_postgres_schema(): void
     {
-        if (DB::connection()->getDriverName() !== 'pgsql') {
+        $driver = DB::connection()->getDriverName();
+
+        if ($driver !== 'pgsql') {
+            if (filter_var(env('REQUIRE_POSTGRES_COMPATIBILITY_TEST', false), FILTER_VALIDATE_BOOLEAN)) {
+                $this->fail("The PostgreSQL CI job must use the pgsql driver; it connected using [{$driver}].");
+            }
+
             $this->markTestSkipped('This compatibility test runs only against PostgreSQL.');
         }
 
