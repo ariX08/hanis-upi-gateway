@@ -20,14 +20,21 @@ fi
 
 # Keep the installer aware of the stable Render-provided key. All other
 # settings are read from Render's environment variables, not this file.
+# Scope the restrictive umask to this write only: a leaked 0077 umask makes
+# Laravel's generated config cache unreadable to Apache's www-data workers.
 if [ ! -f .env ]; then
-    umask 077
-    printf 'APP_KEY=%s\n' "$APP_KEY" > .env
-    chmod 600 .env
+    (
+        umask 077
+        printf 'APP_KEY=%s\n' "$APP_KEY" > .env
+    )
 fi
+# The installer runs in the Apache worker context and needs to read/update
+# this file. Keep it private while making www-data its owner.
+chown www-data:www-data .env
+chmod 600 .env
 
 sed -ri "s/^Listen 80$/Listen ${PORT}/" /etc/apache2/ports.conf
-sed -ri "s/<VirtualHost \*:80>/<VirtualHost *:${PORT}>/" /etc/apache2/sites-available/000-default.conf
+sed -ri "s/<VirtualHost \\*:80>/<VirtualHost *:${PORT}>/" /etc/apache2/sites-available/000-default.conf
 sed -ri 's/^StartServers .*/StartServers 2/; s/^MinSpareServers .*/MinSpareServers 1/; s/^MaxSpareServers .*/MaxSpareServers 2/; s/^MaxRequestWorkers .*/MaxRequestWorkers 3/; s/^MaxConnectionsPerChild .*/MaxConnectionsPerChild 500/' /etc/apache2/mods-available/mpm_prefork.conf
 
 mkdir -p bootstrap/cache storage/app/private storage/app/public \
@@ -35,7 +42,13 @@ mkdir -p bootstrap/cache storage/app/private storage/app/public \
 chown -R www-data:www-data bootstrap/cache storage
 chmod -R ug+rwX bootstrap/cache storage
 
+# Keep generated runtime files private by default, then explicitly transfer
+# the cached config to Apache. It contains secrets but must be readable by
+# the www-data worker that handles HTTP requests.
+umask 0027
 php artisan config:clear --no-interaction
 php artisan config:cache --no-interaction
+chown www-data:www-data bootstrap/cache/config.php
+chmod 0640 bootstrap/cache/config.php
 
 exec apache2-foreground
