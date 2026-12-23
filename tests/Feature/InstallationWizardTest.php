@@ -7,6 +7,7 @@ use App\Http\Middleware\RedirectToInstall;
 use App\Models\User;
 use App\Services\VerificationNodeIdentity;
 use App\Support\InstallationManager;
+use App\Support\InstallerEntryPoint;
 use Dotenv\Loader\Loader;
 use Dotenv\Parser\Parser;
 use Dotenv\Repository\Adapter\ArrayAdapter;
@@ -89,6 +90,38 @@ class InstallationWizardTest extends TestCase
 
         $this->get('/install.php?step=database')
             ->assertRedirect(route('install.database'));
+    }
+
+    public function test_render_public_installer_entrypoint_routes_render_before_legacy_wizard(): void
+    {
+        $token = str_repeat('d', 64);
+
+        $this->assertSame(
+            '/install/database',
+            InstallerEntryPoint::redirectPath('', 'GET', 'database', '/install.php', true)
+        );
+        $this->assertSame(
+            '/install',
+            InstallerEntryPoint::redirectPath('', 'GET', null, '/install.php', true)
+        );
+        $this->assertSame(
+            '/gateway/install/database',
+            InstallerEntryPoint::redirectPath($token, 'GET', 'database', '/gateway/install.php')
+        );
+        $this->assertSame(
+            '/install',
+            InstallerEntryPoint::redirectPath($token, 'POST', 'database', '/install.php')
+        );
+        $this->assertNull(InstallerEntryPoint::redirectPath('invalid', 'GET', 'database', '/install.php'));
+
+        $entryPoint = file_get_contents(public_path('install.php'));
+        $this->assertIsString($entryPoint);
+        $this->assertStringContainsString('RENDER_EXTERNAL_URL', $entryPoint);
+        $redirectPosition = strpos($entryPoint, 'InstallerEntryPoint::redirectPath');
+        $legacyInstallerPosition = strpos($entryPoint, "require __DIR__.'/../install.php';");
+        $this->assertNotFalse($redirectPosition);
+        $this->assertNotFalse($legacyInstallerPosition);
+        $this->assertLessThan($legacyInstallerPosition, $redirectPosition);
     }
 
     public function test_uninstalled_api_returns_a_generic_service_unavailable_response(): void
