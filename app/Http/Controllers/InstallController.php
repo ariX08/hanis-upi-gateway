@@ -224,9 +224,8 @@ class InstallController extends Controller
         }
 
         return $this->installer->isRenderSetupOpen()
-            && $this->installer->hasIncompleteSetup()
-            && ! $this->installer->hasAdminUser()
-            && ! $this->installer->isInstalled();
+            && ! $this->installer->isInstalled()
+            && ! $this->installer->hasAdminUser();
     }
 
     private function databaseFailureDiagnostics(Throwable $exception, string $connection): array
