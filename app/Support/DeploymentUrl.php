@@ -65,6 +65,18 @@ class DeploymentUrl
         return '';
     }
 
+    /**
+     * Render must send its installer routes through Laravel. The native
+     * public/install.php entry point redirects to /install on Render, so
+     * invoking it from the front controller for /install would loop forever.
+     */
+    public static function shouldBootstrapLaravelInstallerRoute(bool $isRenderDeployment, string $requestPath): bool
+    {
+        $path = (string) parse_url($requestPath, PHP_URL_PATH);
+
+        return $isRenderDeployment && preg_match('~/install(?:\\.php)?/?$~i', $path) === 1;
+    }
+
     public static function normalize(string $url): string
     {
         $parts = parse_url(trim($url));
