@@ -12,14 +12,15 @@ class RedirectToInstall
 
     public function handle(Request $request, Closure $next)
     {
-        if ($request->is('__upi_deployment_check')) {
-            return $next($request);
-        }
+        $deploymentProbe = $request->is('__upi_deployment_check');
         $installerRequest = str_starts_with($request->path(), 'install');
 
-        // A clean installation has no `sessions` table yet. Installer pages
-        // therefore use file sessions until migrations and admin creation finish.
-        if ($installerRequest) {
+        // Before the first migration, Render's configured database session
+        // driver has no `sessions` table. The browser readiness probe must
+        // use the same temporary file-session fallback as installer pages so
+        // its GET/POST cookie and CSRF round-trip can complete.
+        $preInstallProbe = $deploymentProbe && ! $this->installer->isInstalled();
+        if ($installerRequest || $preInstallProbe) {
             if (config('session.driver') !== 'array') {
                 $originalDriver = config('session.driver');
                 config(['session.driver' => 'file']);
@@ -31,6 +32,10 @@ class RedirectToInstall
                 }
             }
 
+            return $next($request);
+        }
+
+        if ($deploymentProbe) {
             return $next($request);
         }
 
