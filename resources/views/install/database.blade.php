@@ -1,10 +1,23 @@
 @extends('install.layout')
-@php $step = 2; $dbDriver = old('db_connection', 'mysql'); @endphp
+@php
+    $step = 2;
+    $isRenderDeployment = $isRenderDeployment ?? false;
+    $configuredDriver = config('database.default', 'mysql');
+    $dbDriver = $isRenderDeployment
+        ? 'pgsql'
+        : old('db_connection', in_array($configuredDriver, ['mysql', 'pgsql'], true) ? $configuredDriver : 'mysql');
+@endphp
 
 @section('content')
 <p class="installer-kicker">Step 2 · Database</p>
 <h1 class="mt-2 text-2xl font-bold text-slate-950 sm:text-3xl">Connect your database</h1>
-<p class="mt-2 text-sm leading-6 text-slate-500">Choose MySQL / MariaDB or your existing Supabase PostgreSQL database.</p>
+<p class="mt-2 text-sm leading-6 text-slate-500">
+    @if ($isRenderDeployment)
+        This Render deployment uses your existing HANIS Supabase PostgreSQL database.
+    @else
+        Choose MySQL / MariaDB or your existing Supabase PostgreSQL database.
+    @endif
+</p>
 
 <form method="POST" action="{{ route('install.database.save') }}" class="mt-6 space-y-5">
     @csrf
@@ -30,7 +43,9 @@
     <div>
         <label class="label" for="db_connection">Database provider</label>
         <select id="db_connection" name="db_connection" class="input">
-            <option value="mysql" @selected($dbDriver === 'mysql')>MySQL 8 / MariaDB 10 or 11</option>
+            @unless ($isRenderDeployment)
+                <option value="mysql" @selected($dbDriver === 'mysql')>MySQL 8 / MariaDB 10 or 11</option>
+            @endunless
             <option value="pgsql" @selected($dbDriver === 'pgsql')>Supabase PostgreSQL</option>
         </select>
     </div>
