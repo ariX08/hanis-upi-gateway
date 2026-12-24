@@ -13,6 +13,7 @@ use Dotenv\Parser\Parser;
 use Dotenv\Repository\Adapter\ArrayAdapter;
 use Dotenv\Repository\RepositoryBuilder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
@@ -88,7 +89,7 @@ class InstallationWizardTest extends TestCase
         config(['session.driver' => 'database']);
         $installer = Mockery::mock(InstallationManager::class);
         $installer->shouldReceive('isInstalled')->once()->andReturn(false);
-        $request = \\Illuminate\\Http\\Request::create('/__upi_deployment_check', 'GET');
+        $request = Request::create('/__upi_deployment_check', 'GET');
 
         $response = (new RedirectToInstall($installer))->handle(
             $request,
