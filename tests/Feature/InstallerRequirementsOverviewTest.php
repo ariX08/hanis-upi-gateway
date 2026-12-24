@@ -462,7 +462,7 @@ class InstallerRequirementsOverviewTest extends TestCase
 
         $this->assertStringContainsString('if (!native && routing.installed)', $rendered);
         $this->assertStringContainsString('routing.installed && routing.base_path !== prefix', $rendered);
-        $this->assertStringContainsString('routing.runtime !== \'laravel\'', $rendered);
+        $this->assertStringContainsString("const native = nativeInstaller && routing?.runtime !== 'laravel';", $rendered);
     }
 
     public function test_regression_same_origin_probes_derive_from_window_location_origin_on_127_0_0_1_8004(): void

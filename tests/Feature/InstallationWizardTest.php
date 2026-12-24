@@ -108,8 +108,33 @@ class InstallationWizardTest extends TestCase
             'nativeInstaller' => false,
         ])->render();
 
-        $this->assertStringContainsString('const native = nativeInstaller;', $html);
+        $this->assertStringContainsString("const native = nativeInstaller && routing?.runtime !== 'laravel';", $html);
         $this->assertStringNotContainsString("const native = routing.runtime !== 'laravel';", $html);
+    }
+
+    public function test_deployment_session_probe_preserves_session_between_get_and_post(): void
+    {
+        $this->beginInstallation();
+        config(['session.driver' => 'file']);
+
+        $probeResponse = $this->getJson('/__upi_deployment_check')->assertOk();
+        $probe = $probeResponse->json('probe');
+        $csrfToken = $probeResponse->json('csrf_token');
+        $sessionCookie = $probeResponse->getCookie(config('session.cookie'), false);
+
+        $this->assertIsString($probe);
+        $this->assertNotSame('', $probe);
+        $this->assertIsString($csrfToken);
+        $this->assertNotSame('', $csrfToken);
+        $this->assertNotNull($sessionCookie);
+
+        $this->withCookie(config('session.cookie'), $sessionCookie->getValue())
+            ->postJson('/__upi_deployment_check', [
+                '_token' => $csrfToken,
+                'probe' => $probe,
+            ])
+            ->assertOk()
+            ->assertExactJson(['session' => true, 'csrf' => true]);
     }
 
     public function test_render_setup_can_resume_admin_step_after_file_session_is_lost(): void
