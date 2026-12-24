@@ -210,6 +210,25 @@ class InstallController extends Controller
         return redirect()->route('install.migrate');
     }
 
+    /**
+     * Render's file-backed sessions live in the container filesystem and may
+     * be cleared when a free service is redeployed. While the explicit setup
+     * switch is open, allow an unfinished installation to resume without the
+     * old session, but only while its in-progress marker exists and no admin
+     * has been created. Normal installations still require session authorization.
+     */
+    private function isInstallerStepAuthorized(Request $request): bool
+    {
+        if ($this->installer->isRequestAuthorized($request)) {
+            return true;
+        }
+
+        return $this->installer->isRenderSetupOpen()
+            && $this->installer->hasIncompleteSetup()
+            && ! $this->installer->hasAdminUser()
+            && ! $this->installer->isInstalled();
+    }
+
     private function databaseFailureDiagnostics(Throwable $exception, string $connection): array
     {
         $messages = '';
@@ -258,7 +277,7 @@ class InstallController extends Controller
 
     public function migrate(Request $request)
     {
-        abort_unless($this->installer->isRequestAuthorized($request), 403);
+        abort_unless($this->isInstallerStepAuthorized($request), 403);
 
         try {
             DB::connection()->getPdo();
@@ -273,7 +292,7 @@ class InstallController extends Controller
 
     public function migrateRun(Request $request)
     {
-        abort_unless($this->installer->isRequestAuthorized($request), 403);
+        abort_unless($this->isInstallerStepAuthorized($request), 403);
         try {
             $exitCode = Artisan::call('migrate', ['--force' => true]);
             $output = Artisan::output();
@@ -306,7 +325,7 @@ class InstallController extends Controller
 
     public function admin(Request $request)
     {
-        abort_unless($this->installer->isRequestAuthorized($request), 403);
+        abort_unless($this->isInstallerStepAuthorized($request), 403);
 
         if (! $this->installer->databaseIsMigrated()) {
             return redirect()->route('install.migrate')->withErrors([
@@ -326,7 +345,7 @@ class InstallController extends Controller
 
     public function adminSave(Request $request)
     {
-        abort_unless($this->installer->isRequestAuthorized($request), 403);
+        abort_unless($this->isInstallerStepAuthorized($request), 403);
         if (! $this->installer->databaseIsMigrated()) {
             return redirect()->route('install.migrate')->withErrors([
                 'database' => 'Run the database migrations before creating the administrator.',
