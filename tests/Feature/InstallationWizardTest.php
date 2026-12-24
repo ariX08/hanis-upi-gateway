@@ -123,6 +123,16 @@ class InstallationWizardTest extends TestCase
         }
     }
 
+    public function test_render_entrypoint_can_replace_env_without_making_source_files_writable(): void
+    {
+        $entrypoint = file_get_contents(base_path('docker/render-entrypoint.sh'));
+
+        $this->assertIsString($entrypoint);
+        $this->assertStringContainsString('chgrp www-data .', $entrypoint);
+        $this->assertStringContainsString('chmod 1775 .', $entrypoint);
+        $this->assertStringContainsString('sticky bit', $entrypoint);
+    }
+
     public function test_render_blueprint_uses_file_sessions_before_database_migrations(): void
     {
         $blueprint = file_get_contents(base_path('render.yaml'));
