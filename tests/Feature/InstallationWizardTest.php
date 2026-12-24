@@ -202,17 +202,25 @@ class InstallationWizardTest extends TestCase
         $previousRenderUrl = getenv('RENDER_EXTERNAL_URL');
         $previousSetupOpen = config('installer.setup_open');
         $previousSetupToken = config('installer.setup_token');
+        $previousSessionCookie = config('session.cookie');
+        $renderSessionCookie = 'upi_gateway_test_session';
         putenv('RENDER_EXTERNAL_URL=https://hanis-upi-gateway-staging.onrender.com');
         config([
             'installer.setup_open' => true,
             'installer.setup_token' => null,
+            // Simulate the name active on the initial installer GET.
+            'session.cookie' => 'laravel-session',
         ]);
 
         try {
             $this->withoutMiddleware([RedirectIfInstalled::class, RedirectToInstall::class]);
             $installer = Mockery::mock(InstallationManager::class)->makePartial();
             $installer->shouldReceive('testDatabaseConnection')->once();
-            $installer->shouldReceive('writeEnvironment')->once();
+            $installer->shouldReceive('writeEnvironment')->once()
+                ->andReturnUsing(function () use ($renderSessionCookie): void {
+                    // The real writer changes this when it writes SESSION_COOKIE.
+                    config(['session.cookie' => $renderSessionCookie]);
+                });
             $installer->shouldNotReceive('consumeSetupToken');
             $this->app->instance(InstallationManager::class, $installer);
 
@@ -226,8 +234,10 @@ class InstallationWizardTest extends TestCase
                 'app_url' => 'https://hanis-upi-gateway-staging.onrender.com',
                 'app_name' => 'UPI Gateway',
                 'license_acceptance' => '1',
-            ])->assertRedirect(route('install.migrate'));
+            ])->assertRedirect(route('install.migrate'))
+                ->assertCookie($renderSessionCookie);
 
+            $this->assertSame($renderSessionCookie, $this->app['session']->driver()->getName());
             $this->assertTrue(session('installer.setup_authorized'));
         } finally {
             if ($previousRenderUrl === false) {
@@ -238,6 +248,7 @@ class InstallationWizardTest extends TestCase
             config([
                 'installer.setup_open' => $previousSetupOpen,
                 'installer.setup_token' => $previousSetupToken,
+                'session.cookie' => $previousSessionCookie,
             ]);
         }
     }
