@@ -1,5 +1,7 @@
 <?php
 
+use App\Support\InstallerEntryPoint;
+
 require_once __DIR__.'/../app/Support/InstallerEntryPoint.php';
 
 // Apache executes this physical file directly, before Laravel can match the
@@ -17,7 +19,7 @@ $requestMethod = (string) ($_SERVER['REQUEST_METHOD'] ?? 'GET');
 $step = isset($_GET['step']) && is_string($_GET['step']) ? $_GET['step'] : null;
 $scriptName = (string) ($_SERVER['SCRIPT_NAME'] ?? '/install.php');
 
-$redirectPath = App\Support\InstallerEntryPoint::redirectPath(
+$redirectPath = InstallerEntryPoint::redirectPath(
     $setupToken,
     $requestMethod,
     $step,

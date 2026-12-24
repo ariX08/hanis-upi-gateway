@@ -198,7 +198,7 @@ class InstallController extends Controller
 
         for ($current = $exception; $current !== null; $current = $current->getPrevious()) {
             $messages .= ' '.strtolower($current->getMessage());
-            if ($current instanceof \\PDOException && $pdoException === null) {
+            if ($current instanceof \PDOException && $pdoException === null) {
                 $pdoException = $current;
             }
         }
