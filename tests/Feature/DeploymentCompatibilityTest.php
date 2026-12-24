@@ -79,6 +79,20 @@ class DeploymentCompatibilityTest extends TestCase
         }
     }
 
+    public function test_render_installer_requests_bootstrap_laravel_instead_of_reentering_the_native_installer(): void
+    {
+        $this->assertTrue(DeploymentUrl::shouldBootstrapLaravelInstallerRoute(true, '/install'));
+        $this->assertTrue(DeploymentUrl::shouldBootstrapLaravelInstallerRoute(true, '/install/'));
+        $this->assertTrue(DeploymentUrl::shouldBootstrapLaravelInstallerRoute(true, '/install.php'));
+        $this->assertTrue(DeploymentUrl::shouldBootstrapLaravelInstallerRoute(true, '/gateway/install'));
+        $this->assertFalse(DeploymentUrl::shouldBootstrapLaravelInstallerRoute(false, '/install'));
+        $this->assertFalse(DeploymentUrl::shouldBootstrapLaravelInstallerRoute(true, '/orders'));
+
+        $frontController = file_get_contents(public_path('index.php'));
+        $this->assertIsString($frontController);
+        $this->assertStringContainsString('DeploymentUrl::shouldBootstrapLaravelInstallerRoute(', $frontController);
+    }
+
     public function test_public_storage_works_without_symlink_and_cannot_escape_public_disk(): void
     {
         Storage::fake('public');

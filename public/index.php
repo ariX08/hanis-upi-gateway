@@ -108,10 +108,19 @@ if (! is_file(__DIR__.'/../storage/installed') && $deploymentRequestPath === $de
 }
 
 // ── 3. Uninstalled Application Redirection (Domain Root & Subdirectory) ──────
-$installerEndpoint = (bool) preg_match('~/install(\.php)?/?$~i', $deploymentRequestPath);
-// With an environment present, Laravel's database/admin installation guard is
-// authoritative. A missing marker must not make an installed merchant lose login.
-if (! is_file(__DIR__.'/../.env') || (! file_exists(__DIR__.'/../storage/installed') && $installerEndpoint)) {
+$installerEndpoint = (bool) preg_match('~/install(\\.php)?/?$~i', $deploymentRequestPath);
+$renderExternalUrl = getenv('RENDER_EXTERNAL_URL');
+$isRenderDeployment = is_string($renderExternalUrl) && trim($renderExternalUrl) !== '';
+$shouldBootstrapLaravelInstaller = DeploymentUrl::shouldBootstrapLaravelInstallerRoute(
+    $isRenderDeployment,
+    $deploymentRequestPath,
+);
+// Render supplies configuration through environment variables. Its installer
+// must reach Laravel's named /install routes instead of being re-dispatched to
+// the physical public/install.php file (which redirects back to /install).
+// For non-Render hosts, preserve the native cPanel/VPS installer behavior.
+if ((! is_file(__DIR__.'/../.env') || (! file_exists(__DIR__.'/../storage/installed') && $installerEndpoint))
+    && ! $shouldBootstrapLaravelInstaller) {
     $uri = $_SERVER['REQUEST_URI'] ?? '/';
     $path = parse_url($uri, PHP_URL_PATH) ?: '/';
 
@@ -122,8 +131,9 @@ if (! is_file(__DIR__.'/../.env') || (! file_exists(__DIR__.'/../storage/install
         return;
     }
 
-    // For any other initial request on an uninstalled application, redirect to install.php
-    $installUrl = $deploymentBasePath.'/install.php';
+    // Render uses Laravel's environment-backed installer route. Legacy
+    // shared-hosting deployments continue to use the physical install.php.
+    $installUrl = $deploymentBasePath.($isRenderDeployment ? '/install' : '/install.php');
     header('Location: '.$installUrl, true, 302);
 
     return;
