@@ -119,6 +119,8 @@ class InstallationWizardTest extends TestCase
         $previousSetupOpen = config('installer.setup_open');
         putenv('RENDER_EXTERNAL_URL=https://hanis-upi-gateway-staging.onrender.com');
         config(['installer.setup_open' => true]);
+        // Render may clear storage/framework state when a new container starts.
+        @unlink(config('installer.in_progress_path'));
 
         try {
             $this->withoutMiddleware([RedirectIfInstalled::class, RedirectToInstall::class]);
