@@ -36,7 +36,7 @@ class CpanelInstallerTest extends TestCase
         $names = array_column($requirements, 'name');
         $this->assertContains('PHP >= 8.2', $names);
         $this->assertContains('PHP-FPM execution', $names);
-        $this->assertContains('PDO MySQL (required)', $names);
+        $this->assertContains('PDO MySQL', $names);
         $this->assertContains('OpenSSL Extension', $names);
         $this->assertContains('Mbstring Extension', $names);
         $this->assertContains('Tokenizer Extension', $names);
@@ -473,7 +473,7 @@ class CpanelInstallerTest extends TestCase
         $response->assertSee('Installation readiness');
         $response->assertSee('Checking...');
         $response->assertSee('Next');
-        $response->assertSee('PDO MySQL (required)');
+        $response->assertSee('PDO MySQL');
         $response->assertDontSee('PHP-FPM address');
         $response->assertSee('Running Directory to /public');
     }
