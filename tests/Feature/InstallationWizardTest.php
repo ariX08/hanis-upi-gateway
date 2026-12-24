@@ -108,7 +108,7 @@ class InstallationWizardTest extends TestCase
             'nativeInstaller' => false,
         ])->render();
 
-        $this->assertStringContainsString('const native = nativeInstaller;', $html);
+        $this->assertStringContainsString('const native = nativeInstaller && routing?.runtime !== 'laravel';', $html);
         $this->assertStringNotContainsString("const native = routing.runtime !== 'laravel';", $html);
     }
 
