@@ -214,8 +214,9 @@ class InstallController extends Controller
      * Render's file-backed sessions live in the container filesystem and may
      * be cleared when a free service is redeployed. While the explicit setup
      * switch is open, allow an unfinished installation to resume without the
-     * old session, but only while its in-progress marker exists and no admin
-     * has been created. Normal installations still require session authorization.
+     * old session, provided the database is reachable and no admin or installed
+     * marker exists. Do not depend on a filesystem marker because Render clears
+     * the container filesystem during redeploys. Normal installs still use sessions.
      */
     private function isInstallerStepAuthorized(Request $request): bool
     {
@@ -224,9 +225,8 @@ class InstallController extends Controller
         }
 
         return $this->installer->isRenderSetupOpen()
-            && $this->installer->hasIncompleteSetup()
-            && ! $this->installer->hasAdminUser()
-            && ! $this->installer->isInstalled();
+            && ! $this->installer->isInstalled()
+            && ! $this->installer->hasAdminUser();
     }
 
     private function databaseFailureDiagnostics(Throwable $exception, string $connection): array
