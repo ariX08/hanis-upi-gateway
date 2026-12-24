@@ -90,7 +90,13 @@ if (DeploymentUrl::isPrivateRequest(substr($deploymentRequestPath, strlen($deplo
 
     return;
 }
-if (! is_file(__DIR__.'/../storage/installed') && $deploymentRequestPath === $deploymentBasePath.'/__upi_deployment_check') {
+$renderExternalUrl = getenv('RENDER_EXTERNAL_URL');
+$isRenderDeployment = is_string($renderExternalUrl) && trim($renderExternalUrl) !== '';
+
+// Render uses Laravel's web middleware for the installer readiness probe so
+// the GET can issue a session cookie and the POST can validate its CSRF token.
+// Keep this pre-bootstrap shortcut only for standalone legacy installations.
+if (! $isRenderDeployment && ! is_file(__DIR__.'/../storage/installed') && $deploymentRequestPath === $deploymentBasePath.'/__upi_deployment_check') {
     require_once __DIR__.'/../vendor/autoload.php';
     $handler = InstallationManager::detectPhpHandler();
     header('Content-Type: application/json');
@@ -109,8 +115,6 @@ if (! is_file(__DIR__.'/../storage/installed') && $deploymentRequestPath === $de
 
 // ── 3. Uninstalled Application Redirection (Domain Root & Subdirectory) ──────
 $installerEndpoint = (bool) preg_match('~/install(\\.php)?/?$~i', $deploymentRequestPath);
-$renderExternalUrl = getenv('RENDER_EXTERNAL_URL');
-$isRenderDeployment = is_string($renderExternalUrl) && trim($renderExternalUrl) !== '';
 $shouldBootstrapLaravelInstaller = DeploymentUrl::shouldBootstrapLaravelInstallerRoute(
     $isRenderDeployment,
     $deploymentRequestPath,
