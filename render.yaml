@@ -35,9 +35,9 @@ services:
         sync: false
       - key: DB_PASSWORD
         sync: false
-      # Generate a 64-character lowercase hex value and set it as a Render secret.
-      - key: INSTALLER_SETUP_TOKEN
-        sync: false
+      # Set true only while completing the first installation, then turn it off.
+      - key: INSTALLER_SETUP_OPEN
+        value: "false"
       - key: DB_SCHEMA
         value: upi_gateway
       - key: DB_SSLMODE
