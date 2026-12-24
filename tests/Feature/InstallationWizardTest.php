@@ -112,6 +112,26 @@ class InstallationWizardTest extends TestCase
         $this->assertStringNotContainsString("const native = routing.runtime !== 'laravel';", $html);
     }
 
+    public function test_render_deployment_probe_bootstraps_laravel_for_session_and_csrf(): void
+    {
+        $entryPoint = file_get_contents(public_path('index.php'));
+
+        $this->assertIsString($entryPoint);
+        $renderDetection = strpos($entryPoint, "$renderExternalUrl = getenv('RENDER_EXTERNAL_URL');");
+        $legacyProbeShortcut = strpos($entryPoint, "if (! $isRenderDeployment && ! is_file(__DIR__.'/../storage/installed')");
+        $laravelBootstrap = strpos($entryPoint, '$app->handleRequest(Request::capture());');
+
+        $this->assertNotFalse($renderDetection);
+        $this->assertNotFalse($legacyProbeShortcut);
+        $this->assertNotFalse($laravelBootstrap);
+        $this->assertLessThan($legacyProbeShortcut, $renderDetection);
+        $this->assertLessThan($laravelBootstrap, $legacyProbeShortcut);
+        $this->assertStringContainsString(
+            "if (! $isRenderDeployment && ! is_file(__DIR__.'/../storage/installed')",
+            $entryPoint
+        );
+    }
+
     public function test_deployment_session_probe_preserves_session_between_get_and_post(): void
     {
         $this->beginInstallation();
