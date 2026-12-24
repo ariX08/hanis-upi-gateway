@@ -33,6 +33,13 @@ fi
 chown www-data:www-data .env
 chmod 600 .env
 
+# The installer replaces .env atomically by creating a temporary file in the
+# project root and renaming it over .env. Grant the Apache group directory
+# write access with the sticky bit: www-data can replace its own .env/temp
+# files but cannot remove or rename root-owned application source files.
+chgrp www-data .
+chmod 1775 .
+
 sed -ri "s/^Listen 80$/Listen ${PORT}/" /etc/apache2/ports.conf
 sed -ri "s/<VirtualHost \\*:80>/<VirtualHost *:${PORT}>/" /etc/apache2/sites-available/000-default.conf
 sed -ri 's/^StartServers .*/StartServers 2/; s/^MinSpareServers .*/MinSpareServers 1/; s/^MaxSpareServers .*/MaxSpareServers 2/; s/^MaxRequestWorkers .*/MaxRequestWorkers 3/; s/^MaxConnectionsPerChild .*/MaxConnectionsPerChild 500/' /etc/apache2/mods-available/mpm_prefork.conf
