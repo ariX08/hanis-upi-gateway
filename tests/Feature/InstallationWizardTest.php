@@ -112,6 +112,36 @@ class InstallationWizardTest extends TestCase
         $this->assertStringNotContainsString("const native = routing.runtime !== 'laravel';", $html);
     }
 
+    public function test_render_setup_can_resume_admin_step_after_file_session_is_lost(): void
+    {
+        $this->beginInstallation();
+        $previousRenderUrl = getenv('RENDER_EXTERNAL_URL');
+        $previousSetupOpen = config('installer.setup_open');
+        putenv('RENDER_EXTERNAL_URL=https://hanis-upi-gateway-staging.onrender.com');
+        config(['installer.setup_open' => true]);
+
+        try {
+            $this->withoutMiddleware([RedirectIfInstalled::class, RedirectToInstall::class]);
+
+            $this->get(route('install.migrate'))
+                ->assertOk()
+                ->assertSee('Prepare the application');
+
+            $this->get(route('install.admin'))
+                ->assertOk()
+                ->assertSee('Create your admin account')
+                ->assertSee('Confirm Password')
+                ->assertSee('data-deployment-submit', false);
+        } finally {
+            if ($previousRenderUrl === false) {
+                putenv('RENDER_EXTERNAL_URL');
+            } else {
+                putenv('RENDER_EXTERNAL_URL='.$previousRenderUrl);
+            }
+            config(['installer.setup_open' => $previousSetupOpen]);
+        }
+    }
+
     public function test_render_database_step_defaults_to_supabase_postgresql_only(): void
     {
         $this->beginInstallation();
