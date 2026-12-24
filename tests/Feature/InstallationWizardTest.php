@@ -65,7 +65,7 @@ class InstallationWizardTest extends TestCase
             ->assertOk()
             ->assertSee('Readiness')
             ->assertSee('Checking...')
-            ->assertSee('PDO MySQL (required)')
+            ->assertSee('PDO MySQL')
             ->assertSee('PDO SQLite')
             ->assertDontSee('Setup Password')
             ->assertSee('Next');
@@ -81,6 +81,43 @@ class InstallationWizardTest extends TestCase
         // Sensitive steps require database authorization
         $this->get(route('install.migrate'))->assertStatus(403);
         $this->get(route('install.admin'))->assertStatus(403);
+    }
+
+    public function test_uninstalled_deployment_probe_uses_file_sessions_before_database_migrations(): void
+    {
+        config(['session.driver' => 'database']);
+        $installer = Mockery::mock(InstallationManager::class);
+        $installer->shouldReceive('isInstalled')->once()->andReturn(false);
+        $request = \\Illuminate\\Http\\Request::create('/__upi_deployment_check', 'GET');
+
+        $response = (new RedirectToInstall($installer))->handle(
+            $request,
+            fn () => response(config('session.driver')),
+        );
+
+        $this->assertSame('file', $response->getContent());
+        $this->assertSame('database', config('session.driver'));
+    }
+
+    public function test_render_database_step_defaults_to_supabase_postgresql_only(): void
+    {
+        $this->beginInstallation();
+        $previousRenderUrl = getenv('RENDER_EXTERNAL_URL');
+        putenv('RENDER_EXTERNAL_URL=https://hanis-upi-gateway-staging.onrender.com');
+
+        try {
+            $this->get(route('install.database'))
+                ->assertOk()
+                ->assertSee('This Render deployment uses your existing HANIS Supabase PostgreSQL database.')
+                ->assertSee('value="pgsql" selected', false)
+                ->assertDontSee('value="mysql"', false);
+        } finally {
+            if ($previousRenderUrl === false) {
+                putenv('RENDER_EXTERNAL_URL');
+            } else {
+                putenv('RENDER_EXTERNAL_URL='.$previousRenderUrl);
+            }
+        }
     }
 
     public function test_render_install_php_redirects_to_the_laravel_database_form(): void
