@@ -82,6 +82,7 @@ class InstallController extends Controller
 
         return view('install.database', [
             'detectedAppUrl' => $this->installer->detectApplicationUrl($request),
+            'isRenderDeployment' => $this->installer->isRenderDeployment(),
         ]);
     }
 
@@ -105,7 +106,7 @@ class InstallController extends Controller
 
         $data = $request->validate([
             'license_acceptance' => ['accepted'],
-            'db_connection' => 'required|in:mysql,pgsql',
+            'db_connection' => 'required|in:'.($this->installer->isRenderDeployment() ? 'pgsql' : 'mysql,pgsql'),
             'db_host' => ['required', 'string', 'max:255', 'not_regex:/[\r\n]/'],
             'db_port' => ['required', 'integer', 'between:1,65535'],
             'db_database' => ['required', 'string', 'max:64', 'regex:/^[A-Za-z0-9_$-]+$/'],
