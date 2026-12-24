@@ -148,7 +148,10 @@ document.addEventListener('DOMContentLoaded', () => {
                 if (![403, 404].includes(response.status)) throw new Error('Private-file protection failed for ' + path + '.');
             }
             stage = 'session';
-            const native = routing.runtime !== 'laravel';
+            // This view is rendered by either Laravel or the legacy native
+            // installer. Trust the server-rendered context instead of guessing
+            // from optional probe metadata that may be absent on older deployments.
+            const native = nativeInstaller;
             const endpoint = native ? 'install.php?step=deployment-check' : '__upi_deployment_check';
             const parameters = new URLSearchParams({_token: native ? installerCsrf : routing.csrf_token});
             if (!native) parameters.set('probe', routing.probe);

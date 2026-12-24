@@ -100,6 +100,18 @@ class InstallationWizardTest extends TestCase
         $this->assertSame('database', config('session.driver'));
     }
 
+    public function test_laravel_admin_readiness_check_uses_laravel_session_probe_route(): void
+    {
+        $html = view('install.hosting-check', [
+            'deploymentUrl' => 'https://hanis-upi-gateway-staging.onrender.com',
+            'serverReady' => true,
+            'nativeInstaller' => false,
+        ])->render();
+
+        $this->assertStringContainsString('const native = nativeInstaller;', $html);
+        $this->assertStringNotContainsString("const native = routing.runtime !== 'laravel';", $html);
+    }
+
     public function test_render_database_step_defaults_to_supabase_postgresql_only(): void
     {
         $this->beginInstallation();
