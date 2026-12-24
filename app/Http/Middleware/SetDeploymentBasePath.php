@@ -24,6 +24,7 @@ class SetDeploymentBasePath
         // Update only the script metadata. Reinitializing the entire Symfony request
         // here can reset method/body/header state before the router handles POSTs,
         // including the installer's cookie and CSRF session round-trip.
+        $script = 'index.php';
         $scriptName = $base.'/'.$script;
         $request->server->set('SCRIPT_NAME', $scriptName);
         $request->server->set('PHP_SELF', $scriptName);
