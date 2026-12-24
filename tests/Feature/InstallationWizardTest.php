@@ -117,8 +117,8 @@ class InstallationWizardTest extends TestCase
         $entryPoint = file_get_contents(public_path('index.php'));
 
         $this->assertIsString($entryPoint);
-        $renderDetection = strpos($entryPoint, "$renderExternalUrl = getenv('RENDER_EXTERNAL_URL');");
-        $legacyProbeShortcut = strpos($entryPoint, "if (! $isRenderDeployment && ! is_file(__DIR__.'/../storage/installed')");
+        $renderDetection = strpos($entryPoint, '$renderExternalUrl = getenv(\'RENDER_EXTERNAL_URL\');');
+        $legacyProbeShortcut = strpos($entryPoint, 'if (! $isRenderDeployment && ! is_file(__DIR__.\'/../storage/installed\')');
         $laravelBootstrap = strpos($entryPoint, '$app->handleRequest(Request::capture());');
 
         $this->assertNotFalse($renderDetection);
@@ -127,7 +127,7 @@ class InstallationWizardTest extends TestCase
         $this->assertLessThan($legacyProbeShortcut, $renderDetection);
         $this->assertLessThan($laravelBootstrap, $legacyProbeShortcut);
         $this->assertStringContainsString(
-            "if (! $isRenderDeployment && ! is_file(__DIR__.'/../storage/installed')",
+            'if (! $isRenderDeployment && ! is_file(__DIR__.\'/../storage/installed\')',
             $entryPoint
         );
     }
