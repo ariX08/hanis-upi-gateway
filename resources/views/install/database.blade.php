@@ -22,11 +22,21 @@
 <form method="POST" action="{{ route('install.database.save') }}" class="mt-6 space-y-5">
     @csrf
 
-    <div>
-        <label class="label">Server setup authorization token</label>
-        <input type="password" name="setup_token" class="input" autocomplete="off" required>
-        <div class="mt-1 text-xs text-slate-500">@include('install.token-help')</div>
-    </div>
+    @if ($isRenderDeployment)
+        <div class="installer-note px-4 py-3.5 text-sm leading-6 text-slate-600">
+            @if ($isRenderSetupOpen)
+                Temporary setup access is enabled for this Render service. Complete the initial setup, then switch <code>INSTALLER_SETUP_OPEN</code> back to <code>false</code> in Render.
+            @else
+                Initial setup is currently locked. In Render → Environment, set <code>INSTALLER_SETUP_OPEN=true</code> and deploy the change to unlock this one-time setup flow. Turn it back off after setup is complete.
+            @endif
+        </div>
+    @else
+        <div>
+            <label class="label">Server setup authorization token</label>
+            <input type="password" name="setup_token" class="input" autocomplete="off" required>
+            <div class="mt-1 text-xs text-slate-500">@include('install.token-help')</div>
+        </div>
+    @endif
     <label class="flex items-start gap-2 text-sm text-slate-600"><input type="checkbox" name="license_acceptance" value="1" required class="mt-1"> <span>I have reviewed the included LICENSE file.</span></label>
 
     <div>
@@ -141,7 +151,7 @@
         </div>
     @endif
 
-    <button type="submit" class="btn btn-primary w-full justify-center py-2.5">
+    <button type="submit" class="btn btn-primary w-full justify-center py-2.5" @disabled($isRenderDeployment && ! $isRenderSetupOpen)>
         Test connection and continue <x-icon name="arrow-right" class="w-4 h-4" />
     </button>
 </form>

@@ -29,6 +29,16 @@ class InstallationManager
         return is_string($externalUrl) && trim($externalUrl) !== '';
     }
 
+    /**
+     * Render's first-install wizard is opened explicitly from the service
+     * environment. This is a temporary bootstrap switch, not a public default.
+     */
+    public function isRenderSetupOpen(): bool
+    {
+        return $this->isRenderDeployment()
+            && filter_var(config('installer.setup_open', false), FILTER_VALIDATE_BOOLEAN);
+    }
+
     public function serverState(array $server, array $requestServer, string $sapi): array
     {
         $isWebRequest = $sapi !== 'cli' || ! empty($server['HTTP_HOST']);
@@ -95,10 +105,12 @@ class InstallationManager
             if (! is_file($this->envPath()) && ! $this->hasIncompleteSetup()) {
                 $this->createPrivateFile($this->inProgressPath(), bin2hex(random_bytes(32)));
             }
-            // Render Free's hosted container has no interactive Shell, SSH, or file manager. When an
-            // operator supplies INSTALLER_SETUP_TOKEN, keep the authorization
-            // secret in the hosting environment and persist its one-time use
-            // in the database instead of generating an inaccessible file.
+            // Render uses a dashboard-controlled bootstrap switch instead
+            // of a filesystem token that cannot be retrieved on the Free plan.
+            if ($this->isRenderDeployment()) {
+                return;
+            }
+
             if ($this->configuredSetupToken() !== null) {
                 return;
             }
