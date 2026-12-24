@@ -42,8 +42,10 @@ services:
         value: upi_gateway
       - key: DB_SSLMODE
         value: require
+      # File sessions avoid querying the sessions table before the first migration.
+      # The service runs as a single Render instance; logins may be reset on redeploy.
       - key: SESSION_DRIVER
-        value: database
+        value: file
       - key: SESSION_ENCRYPT
         value: "true"
       - key: SESSION_SECURE_COOKIE

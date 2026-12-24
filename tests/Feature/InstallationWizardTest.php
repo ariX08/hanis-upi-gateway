@@ -112,7 +112,8 @@ class InstallationWizardTest extends TestCase
                 ->assertSee('This Render deployment uses your existing HANIS Supabase PostgreSQL database.')
                 ->assertSee('value="pgsql" selected', false)
                 ->assertDontSee('value="mysql"', false)
-                ->assertDontSee('name="setup_token"', false);
+                ->assertDontSee('name="setup_token"', false)
+                ->assertSee('<option value="file" selected>File</option>', false);
         } finally {
             if ($previousRenderUrl === false) {
                 putenv('RENDER_EXTERNAL_URL');
@@ -120,6 +121,27 @@ class InstallationWizardTest extends TestCase
                 putenv('RENDER_EXTERNAL_URL='.$previousRenderUrl);
             }
         }
+    }
+
+    public function test_render_entrypoint_can_replace_env_without_making_source_files_writable(): void
+    {
+        $entrypoint = file_get_contents(base_path('docker/render-entrypoint.sh'));
+
+        $this->assertIsString($entrypoint);
+        $this->assertStringContainsString('chgrp www-data .', $entrypoint);
+        $this->assertStringContainsString('chmod 1775 .', $entrypoint);
+        $this->assertStringContainsString('sticky bit', $entrypoint);
+    }
+
+    public function test_render_blueprint_uses_file_sessions_before_database_migrations(): void
+    {
+        $blueprint = file_get_contents(base_path('render.yaml'));
+
+        $this->assertIsString($blueprint);
+        $this->assertMatchesRegularExpression(
+            '/key:\s*SESSION_DRIVER\s*\n\s*value:\s*file\b/',
+            $blueprint
+        );
     }
 
     public function test_render_database_step_hides_token_and_explains_temporary_setup_switch(): void

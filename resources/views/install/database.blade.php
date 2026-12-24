@@ -128,9 +128,25 @@
 
     <div class="space-y-3 border-t pt-5">
         <h2 class="font-semibold text-slate-900">Application services</h2>
-        <p class="text-xs text-slate-500">Production mode, debug off and a new encryption key are set automatically. Choose service drivers; workers and mail delivery must be checked after installation.</p>
+        <p class="text-xs text-slate-500">
+            Production mode, debug off and a new encryption key are set automatically.
+            @if ($isRenderDeployment)
+                Render uses file-backed sessions so the installer works before the sessions table exists. Sessions may reset when the service is redeployed.
+            @else
+                Choose service drivers; workers and mail delivery must be checked after installation.
+            @endif
+        </p>
         <div class="grid gap-3 sm:grid-cols-2">
-            <label class="text-sm">Session storage <select name="session_driver" class="input"><option value="database">Database</option><option value="file">File</option></select></label>
+            <label class="text-sm">Session storage
+                <select name="session_driver" class="input">
+                    @if ($isRenderDeployment)
+                        <option value="file" selected>File</option>
+                    @else
+                        <option value="database">Database</option>
+                        <option value="file">File</option>
+                    @endif
+                </select>
+            </label>
             <label class="text-sm">Cache storage <select name="cache_store" class="input"><option value="database">Database</option><option value="file">File</option></select></label>
             <label class="text-sm">Queue <select name="queue_connection" class="input"><option value="database">Database</option><option value="redis">Redis</option></select></label>
             <label class="text-sm">Mail <select name="mail_mailer" class="input"><option value="log">Log only</option><option value="smtp">SMTP</option></select></label>
