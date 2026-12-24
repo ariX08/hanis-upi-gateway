@@ -111,13 +111,112 @@ class InstallationWizardTest extends TestCase
                 ->assertOk()
                 ->assertSee('This Render deployment uses your existing HANIS Supabase PostgreSQL database.')
                 ->assertSee('value="pgsql" selected', false)
-                ->assertDontSee('value="mysql"', false);
+                ->assertDontSee('value="mysql"', false)
+                ->assertDontSee('name="setup_token"', false);
         } finally {
             if ($previousRenderUrl === false) {
                 putenv('RENDER_EXTERNAL_URL');
             } else {
                 putenv('RENDER_EXTERNAL_URL='.$previousRenderUrl);
             }
+        }
+    }
+
+    public function test_render_database_step_hides_token_and_explains_temporary_setup_switch(): void
+    {
+        $this->beginInstallation();
+        $previousRenderUrl = getenv('RENDER_EXTERNAL_URL');
+        $previousSetupOpen = config('installer.setup_open');
+        putenv('RENDER_EXTERNAL_URL=https://hanis-upi-gateway-staging.onrender.com');
+        config(['installer.setup_open' => true]);
+
+        try {
+            $this->get(route('install.database'))
+                ->assertOk()
+                ->assertSee('Temporary setup access is enabled')
+                ->assertDontSee('name="setup_token"', false)
+                ->assertSee('INSTALLER_SETUP_OPEN');
+        } finally {
+            if ($previousRenderUrl === false) {
+                putenv('RENDER_EXTERNAL_URL');
+            } else {
+                putenv('RENDER_EXTERNAL_URL='.$previousRenderUrl);
+            }
+            config(['installer.setup_open' => $previousSetupOpen]);
+        }
+    }
+
+    public function test_render_database_step_is_locked_when_temporary_setup_switch_is_off(): void
+    {
+        $this->beginInstallation();
+        $previousRenderUrl = getenv('RENDER_EXTERNAL_URL');
+        $previousSetupOpen = config('installer.setup_open');
+        putenv('RENDER_EXTERNAL_URL=https://hanis-upi-gateway-staging.onrender.com');
+        config(['installer.setup_open' => false]);
+
+        try {
+            $this->get(route('install.database'))
+                ->assertOk()
+                ->assertSee('Initial setup is currently locked')
+                ->assertDontSee('name="setup_token"', false)
+                ->assertDontSee('INSTALLER_SETUP_TOKEN');
+        } finally {
+            if ($previousRenderUrl === false) {
+                putenv('RENDER_EXTERNAL_URL');
+            } else {
+                putenv('RENDER_EXTERNAL_URL='.$previousRenderUrl);
+            }
+            config(['installer.setup_open' => $previousSetupOpen]);
+        }
+    }
+
+    public function test_render_database_save_uses_temporary_setup_switch_without_a_token(): void
+    {
+        if (! extension_loaded('pdo_pgsql')) {
+            $this->markTestSkipped('The PostgreSQL PDO extension is required for this Render-specific installer test.');
+        }
+
+        $this->beginInstallation();
+        $previousRenderUrl = getenv('RENDER_EXTERNAL_URL');
+        $previousSetupOpen = config('installer.setup_open');
+        $previousSetupToken = config('installer.setup_token');
+        putenv('RENDER_EXTERNAL_URL=https://hanis-upi-gateway-staging.onrender.com');
+        config([
+            'installer.setup_open' => true,
+            'installer.setup_token' => null,
+        ]);
+
+        try {
+            $this->withoutMiddleware([RedirectIfInstalled::class, RedirectToInstall::class]);
+            $installer = Mockery::mock(InstallationManager::class)->makePartial();
+            $installer->shouldReceive('testDatabaseConnection')->once();
+            $installer->shouldReceive('writeEnvironment')->once();
+            $installer->shouldNotReceive('consumeSetupToken');
+            $this->app->instance(InstallationManager::class, $installer);
+
+            $this->post(route('install.database.save'), [
+                'db_connection' => 'pgsql',
+                'db_host' => 'aws-0-us-east-1.pooler.supabase.com',
+                'db_port' => 5432,
+                'db_database' => 'postgres',
+                'db_username' => 'postgres.projectref',
+                'db_password' => 'test-password',
+                'app_url' => 'https://hanis-upi-gateway-staging.onrender.com',
+                'app_name' => 'UPI Gateway',
+                'license_acceptance' => '1',
+            ])->assertRedirect(route('install.migrate'));
+
+            $this->assertTrue(session('installer.setup_authorized'));
+        } finally {
+            if ($previousRenderUrl === false) {
+                putenv('RENDER_EXTERNAL_URL');
+            } else {
+                putenv('RENDER_EXTERNAL_URL='.$previousRenderUrl);
+            }
+            config([
+                'installer.setup_open' => $previousSetupOpen,
+                'installer.setup_token' => $previousSetupToken,
+            ]);
         }
     }
 
