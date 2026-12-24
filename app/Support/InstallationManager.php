@@ -18,6 +18,17 @@ class InstallationManager
      * Keep the SAPI-provided web server values authoritative over Laravel's
      * request bag, which may contain CLI bootstrap defaults in native mode.
      */
+    /** True only when running inside Render's managed service environment. */
+    public function isRenderDeployment(): bool
+    {
+        $externalUrl = getenv('RENDER_EXTERNAL_URL');
+        if (! is_string($externalUrl) || trim($externalUrl) === '') {
+            $externalUrl = $_ENV['RENDER_EXTERNAL_URL'] ?? ($_SERVER['RENDER_EXTERNAL_URL'] ?? '');
+        }
+
+        return is_string($externalUrl) && trim($externalUrl) !== '';
+    }
+
     public function serverState(array $server, array $requestServer, string $sapi): array
     {
         $isWebRequest = $sapi !== 'cli' || ! empty($server['HTTP_HOST']);
@@ -1093,7 +1104,7 @@ class InstallationManager
                 'remediation' => 'In cPanel, open "Select PHP Version" -> "Extensions" tab and enable "pdo".',
             ],
             [
-                'name' => 'PDO MySQL (required)',
+                'name' => 'PDO MySQL',
                 'category' => 'database',
                 'required' => ! extension_loaded('pdo_pgsql'),
                 'pass' => extension_loaded('pdo_mysql'),
@@ -1103,7 +1114,7 @@ class InstallationManager
                 'remediation' => 'Enable pdo_mysql when selecting MySQL / MariaDB.',
             ],
             [
-                'name' => 'PDO PostgreSQL (required)',
+                'name' => 'PDO PostgreSQL',
                 'category' => 'database',
                 'required' => ! extension_loaded('pdo_mysql'),
                 'pass' => extension_loaded('pdo_pgsql'),
@@ -1428,6 +1439,9 @@ class InstallationManager
         $dbConnection = (string) ($data['db_connection'] ?? 'mysql');
         if (! in_array($dbConnection, ['mysql', 'pgsql'], true)) {
             return 'Choose MySQL or Supabase PostgreSQL as the database driver.';
+        }
+        if ($this->isRenderDeployment() && $dbConnection !== 'pgsql') {
+            return 'Render deployments must use the configured Supabase PostgreSQL database.';
         }
         if (! $this->isAllowedDatabaseHost($dbHost, $dbConnection)) {
             return $dbConnection === 'pgsql'
