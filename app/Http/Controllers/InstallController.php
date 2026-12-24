@@ -197,6 +197,11 @@ class InstallController extends Controller
                 ->withInput($safeInput);
         }
 
+        // writeEnvironment() may set a deployment-specific SESSION_COOKIE.
+        // The session store was created before the controller ran, so update
+        // its name too; otherwise StartSession emits the old cookie name and
+        // the next request looks for the new name, losing setup authorization.
+        $request->session()->setName((string) config('session.cookie'));
         $request->session()->regenerate();
         $request->session()->forget('installer.setup_token');
         $request->session()->put('installer.database_configured', true);
