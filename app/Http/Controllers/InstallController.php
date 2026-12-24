@@ -83,6 +83,7 @@ class InstallController extends Controller
         return view('install.database', [
             'detectedAppUrl' => $this->installer->detectApplicationUrl($request),
             'isRenderDeployment' => $this->installer->isRenderDeployment(),
+            'isRenderSetupOpen' => $this->installer->isRenderSetupOpen(),
         ]);
     }
 
@@ -96,7 +97,19 @@ class InstallController extends Controller
 
         $safeInput = $request->except('setup_token', 'db_password', 'mail_password');
         $setupToken = $request->input('setup_token');
-        if (! $this->installer->isRequestAuthorized($request)) {
+        $alreadyAuthorized = $this->installer->isRequestAuthorized($request);
+        $isRenderDeployment = $this->installer->isRenderDeployment();
+        $isRenderSetupOpen = $this->installer->isRenderSetupOpen();
+
+        if (! $alreadyAuthorized && $isRenderDeployment && ! $isRenderSetupOpen) {
+            return back()
+                ->withErrors(['setup_authorization' => 'Initial setup is locked. Temporarily enable INSTALLER_SETUP_OPEN in the Render service environment, then retry.'])
+                ->withInput($safeInput);
+        }
+
+        // Render uses a temporary dashboard switch rather than a setup token.
+        // Other hosting environments retain the private one-time token flow.
+        if (! $alreadyAuthorized && ! $isRenderDeployment) {
             if (! is_string($setupToken) || ! $this->installer->validSetupToken($setupToken)) {
                 return back()
                     ->withErrors(['setup_token' => 'Installer setup authorization token is invalid, expired, or already used.'])
@@ -163,7 +176,7 @@ class InstallController extends Controller
                 ->withInput($safeInput);
         }
 
-        if (! $this->installer->isRequestAuthorized($request)) {
+        if (! $alreadyAuthorized && ! $isRenderDeployment) {
             if (! is_string($setupToken) || ! $this->installer->consumeSetupToken($setupToken)) {
                 return back()
                     ->withErrors(['setup_token' => 'Installer setup authorization token could not be verified.'])
