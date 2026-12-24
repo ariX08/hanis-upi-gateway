@@ -87,7 +87,7 @@ document.addEventListener('DOMContentLoaded', () => {
     let routing = null;
     const reportFailure = async (stage, error) => {
         if (finalCheck || routing?.installed) return;
-        const native = nativeInstaller;
+        const native = nativeInstaller && routing?.runtime !== 'laravel';
         const diagToken = native ? installerDiagToken : routing?.diagnostic_token;
         if (!diagToken) return;
         const endpoint = native ? 'install.php?step=deployment-check' : '__upi_deployment_check';
@@ -151,7 +151,7 @@ document.addEventListener('DOMContentLoaded', () => {
             // This view is rendered by either Laravel or the legacy native
             // installer. Trust the server-rendered context instead of guessing
             // from optional probe metadata that may be absent on older deployments.
-            const native = nativeInstaller;
+            const native = nativeInstaller && routing?.runtime !== 'laravel';
             const endpoint = native ? 'install.php?step=deployment-check' : '__upi_deployment_check';
             const parameters = new URLSearchParams({_token: native ? installerCsrf : routing.csrf_token});
             if (!native) parameters.set('probe', routing.probe);
